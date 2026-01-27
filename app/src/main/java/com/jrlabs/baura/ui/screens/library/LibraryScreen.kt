@@ -26,6 +26,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.jrlabs.baura.ui.components.cards.PerfumeCompactCard
 import com.jrlabs.baura.ui.components.cards.RatingBadgeType
 import com.jrlabs.baura.ui.theme.*
+import com.jrlabs.baura.utils.getLocalizedFamilyName
 
 /**
  * LibraryScreen - Mi Colección tab
@@ -97,7 +98,7 @@ fun LibraryScreen(
                                 name = item.perfumeName,
                                 brand = item.perfumeBrand,
                                 imageUrl = item.perfumeImageURL,
-                                family = item.family,
+                                family = item.family?.let { getLocalizedFamilyName(it) },
                                 rating = item.personalRating,
                                 showRating = true,
                                 ratingBadgeType = RatingBadgeType.HEART,
@@ -147,7 +148,7 @@ fun LibraryScreen(
                                 name = item.perfumeName,
                                 brand = item.perfumeBrand,
                                 imageUrl = item.perfumeImageURL,
-                                family = item.family,
+                                family = item.family?.let { getLocalizedFamilyName(it) },
                                 rating = item.globalRating,
                                 showRating = item.globalRating != null,
                                 ratingBadgeType = RatingBadgeType.STAR,
