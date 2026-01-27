@@ -138,7 +138,10 @@ class HomeViewModel @Inject constructor(
                 AppLogger.debug("HomeViewModel", "Pre-loaded ${allMetadata.size} perfumes into memory cache")
             }
 
-            val perfumesCache = loadPerfumesFromCache(profiles)
+            // Use current profiles from uiState if provided list is empty
+            // This handles the race condition where metadata loads before profiles arrive
+            val profilesToUse = profiles.ifEmpty { _uiState.value.profiles }
+            val perfumesCache = loadPerfumesFromCache(profilesToUse)
             withContext(Dispatchers.Main) {
                 _uiState.update { it.copy(perfumesCache = perfumesCache) }
             }
