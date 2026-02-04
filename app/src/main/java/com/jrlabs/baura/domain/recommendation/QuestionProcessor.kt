@@ -62,12 +62,15 @@ class QuestionProcessor @Inject constructor(
                 }
 
                 QuestionProcessingStrategy.PERFUME_DATABASE -> {
-                    val (contributions, perfumes, notes) = processPerfumeDatabaseQuestion(question, option, weight)
+                    val refResult = processPerfumeDatabaseQuestion(question, option, weight)
                     // Save perfume contributions separately for normalization
-                    mergeContributions(contributions, perfumeReferenceContributions)
-                    result.referencePerfumeIds.addAll(perfumes)
+                    mergeContributions(refResult.contributions, perfumeReferenceContributions)
+                    result.referencePerfumeIds.addAll(refResult.perfumeIds)
                     // Add extracted notes from reference perfumes to preferred notes
-                    result.metadata.preferredNotes.addAll(notes)
+                    result.metadata.preferredNotes.addAll(refResult.notes)
+                    // Inherit occasions and seasons from reference perfumes
+                    result.metadata.preferredOccasions.addAll(refResult.occasions)
+                    result.metadata.preferredSeasons.addAll(refResult.seasons)
                     totalWeight += weight
                 }
 
@@ -146,28 +149,42 @@ class QuestionProcessor @Inject constructor(
     }
 
     /**
+     * Result of processing a perfume database question
+     */
+    data class PerfumeReferenceResult(
+        val contributions: Map<String, Double>,
+        val perfumeIds: List<String>,
+        val notes: List<String>,
+        val occasions: List<String>,
+        val seasons: List<String>
+    )
+
+    /**
      * Process perfume database question (reference perfumes)
-     * Extracts family contributions and notes from reference perfumes:
-     * - Main family: 10 × weight pts
-     * - Subfamilies: 50%, 35%, 20% of base points
+     * Extracts from reference perfumes:
+     * - Family contributions: Main family (10 × weight pts), Subfamilies (50%, 35%, 20%)
      * - Notes: max 3 heart, 2 base, 1 top per perfume
+     * - Occasions: inherited from perfume's occasion field
+     * - Seasons: inherited from perfume's recommendedSeason field
      */
     private suspend fun processPerfumeDatabaseQuestion(
         question: Question,
         option: QuestionOption,
         weight: Int
-    ): Triple<Map<String, Double>, List<String>, List<String>> {
+    ): PerfumeReferenceResult {
         // Extract perfume IDs/keys from option value
         val perfumeKeys = option.value
             .split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-        if (perfumeKeys.isEmpty()) return Triple(emptyMap(), emptyList(), emptyList())
+        if (perfumeKeys.isEmpty()) return PerfumeReferenceResult(emptyMap(), emptyList(), emptyList(), emptyList(), emptyList())
 
         val contributions = mutableMapOf<String, Double>()
         val validPerfumeIds = mutableListOf<String>()
         val extractedNotes = mutableListOf<String>()
+        val extractedOccasions = mutableListOf<String>()
+        val extractedSeasons = mutableListOf<String>()
 
         for (perfumeKey in perfumeKeys) {
             try {
@@ -191,14 +208,19 @@ class QuestionProcessor @Inject constructor(
                 perfume.baseNotes?.take(2)?.let { extractedNotes.addAll(it) }
                 perfume.topNotes?.take(1)?.let { extractedNotes.addAll(it) }
 
-                AppLogger.debug("QuestionProcessor", "Reference perfume ${perfume.name}: extracted ${extractedNotes.size} notes")
+                // Extract occasions and seasons from reference perfume (inherit context)
+                extractedOccasions.addAll(perfume.occasion)
+                extractedSeasons.addAll(perfume.recommendedSeason)
+
+                AppLogger.debug("QuestionProcessor", "Reference perfume ${perfume.name}: " +
+                    "notes=${extractedNotes.size}, occasions=${perfume.occasion.size}, seasons=${perfume.recommendedSeason.size}")
             } catch (e: Exception) {
                 AppLogger.warning("QuestionProcessor", "Failed to fetch perfume: $perfumeKey")
                 continue
             }
         }
 
-        return Triple(contributions, validPerfumeIds, extractedNotes)
+        return PerfumeReferenceResult(contributions, validPerfumeIds, extractedNotes, extractedOccasions, extractedSeasons)
     }
 
     /**

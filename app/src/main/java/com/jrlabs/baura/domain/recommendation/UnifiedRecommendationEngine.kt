@@ -274,14 +274,25 @@ class UnifiedRecommendationEngine @Inject constructor(
             }
         }
 
-        // PASO 3: FILTRAR Y ORDENAR
-        val qualifiedPerfumes = scoredPerfumes.filter { it.second >= effectiveMinimumScore }
+        // PASO 3: FILTRAR CON UMBRAL DINÁMICO Y ORDENAR
+        // 1. Intentar con umbral principal
+        var qualifiedPerfumes = scoredPerfumes.filter { it.second >= effectiveMinimumScore }
+        var usedThreshold = effectiveMinimumScore
+
+        // 2. Si hay pocos resultados, usar fallback (excepto para Flow C que ya tiene umbral bajo)
+        if (!isFlowC && qualifiedPerfumes.size < AppConstants.Scoring.MIN_RECOMMENDATIONS_BEFORE_FALLBACK) {
+            val fallbackThreshold = AppConstants.Scoring.FALLBACK_MATCH_THRESHOLD
+            qualifiedPerfumes = scoredPerfumes.filter { it.second >= fallbackThreshold }
+            usedThreshold = fallbackThreshold
+            AppLogger.info("Pocos resultados (${qualifiedPerfumes.size} < ${AppConstants.Scoring.MIN_RECOMMENDATIONS_BEFORE_FALLBACK}), usando fallback threshold: ${fallbackThreshold.toInt()}%")
+        }
+
         val finalRecommendations = qualifiedPerfumes.sortedWith(
             compareByDescending<Triple<Perfume, Double, RecommendationScoring.ScoreBreakdown>> { it.second }
                 .thenBy { it.first.id }
         )
 
-        AppLogger.info("Resultado: ${scoredPerfumes.size} con score > 0, ${finalRecommendations.size} con score >= ${effectiveMinimumScore.toInt()}%")
+        AppLogger.info("Resultado: ${scoredPerfumes.size} con score > 0, ${finalRecommendations.size} con score >= ${usedThreshold.toInt()}%")
 
         // Mostrar top 5 recomendaciones
         if (finalRecommendations.isNotEmpty()) {

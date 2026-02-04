@@ -3,6 +3,7 @@ package com.jrlabs.baura.data.remote
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.jrlabs.baura.config.AppConstants
 import com.jrlabs.baura.data.local.CacheManager
 import com.jrlabs.baura.data.model.PerfumeMetadata
 import com.jrlabs.baura.data.model.RecommendedPerfume
@@ -37,9 +38,6 @@ class RecommendationUpdateService @Inject constructor(
         private const val TAG = "RecommendationUpdateService"
         private const val COLLECTION_USERS = "users"
         private const val COLLECTION_PROFILES = "profiles"
-
-        // Minimum score threshold to include in recommendations
-        private const val MINIMUM_MATCH_THRESHOLD = 60.0
     }
 
     private val currentUserId: String?
@@ -165,7 +163,7 @@ class RecommendationUpdateService @Inject constructor(
             val result = RecommendationScoring.calculatePerfumeMatch(perfume, profile)
 
             // Skip if excluded or score too low
-            if (result.isExcluded || result.totalScore < MINIMUM_MATCH_THRESHOLD) {
+            if (result.isExcluded || result.totalScore < AppConstants.Scoring.MINIMUM_MATCH_THRESHOLD) {
                 // Remove from recommendations if it existed
                 currentRecs.removeAll { it.perfumeId == metadata.key || it.perfumeId == metadata.id }
                 continue

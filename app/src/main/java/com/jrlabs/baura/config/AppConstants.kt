@@ -93,8 +93,14 @@ object AppConstants {
         /** Penalización para familias excluidas (reduce al 20% del score original) */
         const val EXCLUDED_FAMILY_PENALTY = 0.2
 
-        /** Umbral mínimo de match para mostrar recomendaciones (60%) */
-        const val MINIMUM_MATCH_THRESHOLD = 60.0
+        /** Umbral mínimo de match para mostrar recomendaciones (65%) */
+        const val MINIMUM_MATCH_THRESHOLD = 65.0
+
+        /** Umbral fallback cuando hay pocos resultados (50%) */
+        const val FALLBACK_MATCH_THRESHOLD = 50.0
+
+        /** Mínimo de recomendaciones antes de usar fallback */
+        const val MIN_RECOMMENDATIONS_BEFORE_FALLBACK = 20
 
         /** Umbral mínimo para Flow C (experto) - usa penalizaciones suaves (30%) */
         const val MINIMUM_MATCH_THRESHOLD_FLOW_C = 30.0
