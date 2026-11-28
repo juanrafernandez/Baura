@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -119,7 +120,9 @@ fun ExploreScreen(
                             selectedFilters = uiState.selectedFilters,
                             expandedAccordions = uiState.expandedAccordions,
                             onToggleFilter = { category, option -> viewModel.toggleFilter(category, option) },
-                            onToggleAccordion = { accordion, expanded -> viewModel.toggleAccordion(accordion, expanded) }
+                            onToggleAccordion = { accordion, expanded -> viewModel.toggleAccordion(accordion, expanded) },
+                            popularityRange = uiState.popularityRange,
+                            onPopularityRangeChange = { viewModel.updatePopularityRange(it) }
                         )
                     }
                 }
@@ -390,6 +393,11 @@ private fun FilterChip(
                 if (isSelected) AppColors.brandAccent
                 else Color.White.copy(alpha = 0.8f)
             )
+            .border(
+                width = 1.dp,
+                color = if (isSelected) Color.Transparent else AppColors.textSecondary.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(17.dp)
+            )
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
@@ -412,7 +420,9 @@ private fun ExploreFilterSection(
     selectedFilters: Map<String, List<String>>,
     expandedAccordions: Set<FilterAccordion>,
     onToggleFilter: (String, String) -> Unit,
-    onToggleAccordion: (FilterAccordion, Boolean) -> Unit
+    onToggleAccordion: (FilterAccordion, Boolean) -> Unit,
+    popularityRange: ClosedFloatingPointRange<Float>,
+    onPopularityRangeChange: (ClosedFloatingPointRange<Float>) -> Unit
 ) {
     // Get localized strings for filter options
     val genderDisplayNames = mapOf(
@@ -420,69 +430,65 @@ private fun ExploreFilterSection(
         "female" to stringResource(R.string.filter_female),
         "unisex" to stringResource(R.string.filter_unisex)
     )
+    // Family - ACTUAL keys from Firebase families collection
     val familyDisplayNames = mapOf(
-        "woody" to stringResource(R.string.filter_woody),
-        "oriental" to stringResource(R.string.filter_oriental),
-        "floral" to stringResource(R.string.filter_floral),
-        "fresh" to stringResource(R.string.filter_fresh),
-        "citrus" to stringResource(R.string.filter_citrus),
-        "aromatic" to stringResource(R.string.filter_aromatic),
-        "fougere" to stringResource(R.string.filter_fougere),
-        "chypre" to stringResource(R.string.filter_chypre),
-        "aquatic" to stringResource(R.string.filter_aquatic),
-        "gourmand" to stringResource(R.string.filter_gourmand)
+        "aquatic" to stringResource(R.string.filter_family_aquatic),
+        "citrus" to stringResource(R.string.filter_family_citrus),
+        "floral" to stringResource(R.string.filter_family_floral),
+        "fruity" to stringResource(R.string.filter_family_fruity),
+        "gourmand" to stringResource(R.string.filter_family_gourmand),
+        "green" to stringResource(R.string.filter_family_green),
+        "oriental" to stringResource(R.string.filter_family_oriental),
+        "spicy" to stringResource(R.string.filter_family_spicy),
+        "woody" to stringResource(R.string.filter_family_woody)
     )
+    // Season - matches iOS: spring, summer, autumn, winter, all, none
     val seasonDisplayNames = mapOf(
         "spring" to stringResource(R.string.filter_spring),
         "summer" to stringResource(R.string.filter_summer),
-        "fall" to stringResource(R.string.filter_fall),
-        "winter" to stringResource(R.string.filter_winter)
+        "autumn" to stringResource(R.string.filter_autumn),
+        "winter" to stringResource(R.string.filter_winter),
+        "all" to stringResource(R.string.filter_all_seasons),
+        "none" to stringResource(R.string.filter_no_season)
     )
-    val projectionDisplayNames = mapOf(
-        "intimate" to stringResource(R.string.filter_intimate),
-        "moderate" to stringResource(R.string.filter_moderate),
-        "notable" to stringResource(R.string.filter_notable),
-        "powerful" to stringResource(R.string.filter_powerful),
-        "enormous" to stringResource(R.string.filter_enormous)
+    // Presencia - iOS Presence enum: intimate, moderate, notable, powerful, overwhelming
+    val presenceDisplayNames = mapOf(
+        "intimate" to stringResource(R.string.filter_presence_intimate),
+        "moderate" to stringResource(R.string.filter_presence_moderate),
+        "notable" to stringResource(R.string.filter_presence_notable),
+        "powerful" to stringResource(R.string.filter_presence_powerful),
+        "overwhelming" to stringResource(R.string.filter_presence_overwhelming)
     )
+    // Duration - matches iOS Duration enum values (short, moderate, long, very_long)
     val durationDisplayNames = mapOf(
-        "very_short" to stringResource(R.string.filter_very_short),
-        "short" to stringResource(R.string.filter_short),
+        "short" to stringResource(R.string.filter_duration_short),
         "moderate" to stringResource(R.string.filter_duration_moderate),
-        "long_lasting" to stringResource(R.string.filter_long_lasting),
-        "eternal" to stringResource(R.string.filter_eternal)
+        "long" to stringResource(R.string.filter_duration_long),
+        "very_long" to stringResource(R.string.filter_duration_very_long)
     )
+    // Price - matches iOS Price enum values (€, €€, €€€, €€€€)
     val priceDisplayNames = mapOf(
-        "cheap" to stringResource(R.string.filter_cheap),
-        "affordable" to stringResource(R.string.filter_affordable),
-        "mid_range" to stringResource(R.string.filter_mid_range),
-        "premium" to stringResource(R.string.filter_premium),
-        "luxury" to stringResource(R.string.filter_luxury)
+        "€" to stringResource(R.string.filter_price_1),
+        "€€" to stringResource(R.string.filter_price_2),
+        "€€€" to stringResource(R.string.filter_price_3),
+        "€€€€" to stringResource(R.string.filter_price_4)
     )
+    // Origin - matches iOS Origin enum values (european, american, arabian, asian)
     val originDisplayNames = mapOf(
-        "france" to stringResource(R.string.filter_france),
-        "italy" to stringResource(R.string.filter_italy),
-        "usa" to stringResource(R.string.filter_usa),
-        "spain" to stringResource(R.string.filter_spain),
-        "uk" to stringResource(R.string.filter_uk),
-        "germany" to stringResource(R.string.filter_germany),
-        "middle_east" to stringResource(R.string.filter_middle_east),
-        "other" to stringResource(R.string.filter_other)
+        "european" to stringResource(R.string.filter_origin_european),
+        "american" to stringResource(R.string.filter_origin_american),
+        "arabian" to stringResource(R.string.filter_origin_arabian),
+        "asian" to stringResource(R.string.filter_origin_asian)
     )
+    // Segment - matches iOS: mainstream, designer, niche, indie
     val segmentDisplayNames = mapOf(
+        "mainstream" to stringResource(R.string.filter_mainstream),
         "designer" to stringResource(R.string.filter_designer),
         "niche" to stringResource(R.string.filter_niche),
-        "indie" to stringResource(R.string.filter_indie),
-        "celebrity" to stringResource(R.string.filter_celebrity),
-        "classic" to stringResource(R.string.filter_classic)
+        "indie" to stringResource(R.string.filter_indie)
     )
-    val popularityDisplayNames = mapOf(
-        "very_popular" to stringResource(R.string.filter_very_popular),
-        "popular" to stringResource(R.string.filter_popular),
-        "moderate" to stringResource(R.string.filter_pop_moderate),
-        "niche" to stringResource(R.string.filter_pop_niche),
-        "rare" to stringResource(R.string.filter_rare)
-    )
+    // Popularity uses a range slider (like iOS), not chips
+    val popularitySelectedText = stringResource(R.string.filter_popularity_selected, popularityRange.start.toInt(), popularityRange.endInclusive.toInt())
 
     Column(
         modifier = Modifier.padding(vertical = 4.dp)
@@ -499,11 +505,11 @@ private fun ExploreFilterSection(
             onToggleOption = { onToggleFilter("Género", it) }
         )
 
-        // Familia Olfativa
+        // Familia Olfativa - ACTUAL keys from Firebase families collection
         FilterAccordionItem(
             title = stringResource(R.string.filter_family),
             accordion = FilterAccordion.FAMILY,
-            options = listOf("woody", "oriental", "floral", "fresh", "citrus", "aromatic", "fougere", "chypre", "aquatic", "gourmand"),
+            options = listOf("aquatic", "citrus", "floral", "fruity", "gourmand", "green", "oriental", "spicy", "woody"),
             displayNames = familyDisplayNames,
             selectedOptions = selectedFilters["Familia Olfativa"] ?: emptyList(),
             isExpanded = FilterAccordion.FAMILY in expandedAccordions,
@@ -511,11 +517,11 @@ private fun ExploreFilterSection(
             onToggleOption = { onToggleFilter("Familia Olfativa", it) }
         )
 
-        // Temporada Recomendada
+        // Temporada Recomendada - iOS: spring, summer, autumn, winter, all, none
         FilterAccordionItem(
             title = stringResource(R.string.filter_season),
             accordion = FilterAccordion.SEASON,
-            options = listOf("spring", "summer", "fall", "winter"),
+            options = listOf("spring", "summer", "autumn", "winter", "all", "none"),
             displayNames = seasonDisplayNames,
             selectedOptions = selectedFilters["Temporada"] ?: emptyList(),
             isExpanded = FilterAccordion.SEASON in expandedAccordions,
@@ -523,23 +529,23 @@ private fun ExploreFilterSection(
             onToggleOption = { onToggleFilter("Temporada", it) }
         )
 
-        // Proyección (sillage)
+        // Presencia - iOS Presence enum: intimate, moderate, notable, powerful, overwhelming
         FilterAccordionItem(
-            title = stringResource(R.string.filter_projection),
+            title = stringResource(R.string.filter_presence),
             accordion = FilterAccordion.PRESENCE,
-            options = listOf("intimate", "moderate", "notable", "powerful", "enormous"),
-            displayNames = projectionDisplayNames,
-            selectedOptions = selectedFilters["Proyección"] ?: emptyList(),
+            options = listOf("intimate", "moderate", "notable", "powerful", "overwhelming"),
+            displayNames = presenceDisplayNames,
+            selectedOptions = selectedFilters["Presencia"] ?: emptyList(),
             isExpanded = FilterAccordion.PRESENCE in expandedAccordions,
             onToggleExpanded = { onToggleAccordion(FilterAccordion.PRESENCE, it) },
-            onToggleOption = { onToggleFilter("Proyección", it) }
+            onToggleOption = { onToggleFilter("Presencia", it) }
         )
 
-        // Duración
+        // Duración - iOS uses: short, moderate, long, very_long
         FilterAccordionItem(
             title = stringResource(R.string.filter_duration),
             accordion = FilterAccordion.DURATION,
-            options = listOf("very_short", "short", "moderate", "long_lasting", "eternal"),
+            options = listOf("short", "moderate", "long", "very_long"),
             displayNames = durationDisplayNames,
             selectedOptions = selectedFilters["Duración"] ?: emptyList(),
             isExpanded = FilterAccordion.DURATION in expandedAccordions,
@@ -547,11 +553,11 @@ private fun ExploreFilterSection(
             onToggleOption = { onToggleFilter("Duración", it) }
         )
 
-        // Precio
+        // Precio - iOS uses: €, €€, €€€, €€€€
         FilterAccordionItem(
             title = stringResource(R.string.filter_price),
             accordion = FilterAccordion.PRICE,
-            options = listOf("cheap", "affordable", "mid_range", "premium", "luxury"),
+            options = listOf("€", "€€", "€€€", "€€€€"),
             displayNames = priceDisplayNames,
             selectedOptions = selectedFilters["Precio"] ?: emptyList(),
             isExpanded = FilterAccordion.PRICE in expandedAccordions,
@@ -559,11 +565,11 @@ private fun ExploreFilterSection(
             onToggleOption = { onToggleFilter("Precio", it) }
         )
 
-        // Origen
+        // Origen - iOS uses: european, american, arabian, asian
         FilterAccordionItem(
             title = stringResource(R.string.filter_origin),
             accordion = FilterAccordion.ORIGIN,
-            options = listOf("france", "italy", "usa", "spain", "uk", "germany", "middle_east", "other"),
+            options = listOf("european", "american", "arabian", "asian"),
             displayNames = originDisplayNames,
             selectedOptions = selectedFilters["Origen"] ?: emptyList(),
             isExpanded = FilterAccordion.ORIGIN in expandedAccordions,
@@ -571,11 +577,11 @@ private fun ExploreFilterSection(
             onToggleOption = { onToggleFilter("Origen", it) }
         )
 
-        // Segmento de Mercado
+        // Segmento de Mercado - iOS uses: mainstream, designer, niche, indie
         FilterAccordionItem(
             title = stringResource(R.string.filter_segment),
             accordion = FilterAccordion.SEGMENT,
-            options = listOf("designer", "niche", "indie", "celebrity", "classic"),
+            options = listOf("mainstream", "designer", "niche", "indie"),
             displayNames = segmentDisplayNames,
             selectedOptions = selectedFilters["Segmento"] ?: emptyList(),
             isExpanded = FilterAccordion.SEGMENT in expandedAccordions,
@@ -583,16 +589,14 @@ private fun ExploreFilterSection(
             onToggleOption = { onToggleFilter("Segmento", it) }
         )
 
-        // Popularidad
-        FilterAccordionItem(
+        // Popularidad - Range slider like iOS
+        PopularitySliderAccordion(
             title = stringResource(R.string.filter_popularity),
-            accordion = FilterAccordion.POPULARITY,
-            options = listOf("very_popular", "popular", "moderate", "niche", "rare"),
-            displayNames = popularityDisplayNames,
-            selectedOptions = selectedFilters["Popularidad"] ?: emptyList(),
             isExpanded = FilterAccordion.POPULARITY in expandedAccordions,
             onToggleExpanded = { onToggleAccordion(FilterAccordion.POPULARITY, it) },
-            onToggleOption = { onToggleFilter("Popularidad", it) }
+            popularityRange = popularityRange,
+            onPopularityRangeChange = onPopularityRangeChange,
+            selectedText = popularitySelectedText
         )
     }
 }
@@ -663,6 +667,82 @@ private fun FilterAccordionItem(
     }
 }
 
+/**
+ * Popularity slider accordion - matching iOS style
+ * Shows a range slider for popularity (0-10)
+ */
+@Composable
+private fun PopularitySliderAccordion(
+    title: String,
+    isExpanded: Boolean,
+    onToggleExpanded: (Boolean) -> Unit,
+    popularityRange: ClosedFloatingPointRange<Float>,
+    onPopularityRangeChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    selectedText: String
+) {
+    Column {
+        // Accordion header - title with chevron on the right (like iOS)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleExpanded(!isExpanded) }
+                .padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                color = AppColors.textPrimary
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = AppColors.textSecondary,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+
+        // Accordion content - slider
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(),
+            exit = shrinkVertically()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+            ) {
+                // Range slider
+                RangeSlider(
+                    value = popularityRange,
+                    onValueChange = { onPopularityRangeChange(it) },
+                    valueRange = 0f..10f,
+                    steps = 9, // 0,1,2,3,4,5,6,7,8,9,10
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = AppColors.brandAccent,
+                        activeTrackColor = AppColors.brandAccent,
+                        inactiveTrackColor = AppColors.brandAccent.copy(alpha = 0.3f)
+                    )
+                )
+
+                // Selected range text (like iOS)
+                Text(
+                    text = selectedText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Light,
+                    color = AppColors.textSecondary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+        }
+    }
+}
 
 /**
  * Empty state component - centered in available space

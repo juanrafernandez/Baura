@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.jrlabs.baura.data.model.EvaluationStep
+import com.jrlabs.baura.ui.screens.library.similarity.SimilarityOpinionSheet
+import com.jrlabs.baura.ui.screens.library.similarity.SimilarityOpinionViewModel
 import com.jrlabs.baura.ui.theme.*
 
 /**
@@ -30,20 +32,40 @@ import com.jrlabs.baura.ui.theme.*
 @Composable
 fun EvaluationOnboardingScreen(
     onDismiss: () -> Unit,
-    viewModel: EvaluationViewModel = hiltViewModel()
+    viewModel: EvaluationViewModel = hiltViewModel(),
+    similarityViewModel: SimilarityOpinionViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val similarityUiState by similarityViewModel.uiState.collectAsState()
+
+    // Track if we've triggered similarity sheet initialization
+    var hasTriggeredSimilarity by remember { mutableStateOf(false) }
 
     // Handle back button
     BackHandler {
-        if (!viewModel.goToPreviousStep()) {
+        if (similarityUiState.shouldShowSheet) {
+            similarityViewModel.dismiss()
+        } else if (!viewModel.goToPreviousStep()) {
             onDismiss()
         }
     }
 
-    // Handle save success
+    // Handle save success - trigger similarity sheet
     LaunchedEffect(uiState.saveSuccess) {
-        if (uiState.saveSuccess) {
+        if (uiState.saveSuccess && !hasTriggeredSimilarity) {
+            hasTriggeredSimilarity = true
+            val perfumeKey = uiState.perfume?.key
+            if (perfumeKey != null) {
+                similarityViewModel.initialize(perfumeKey)
+            } else {
+                onDismiss()
+            }
+        }
+    }
+
+    // Dismiss when similarity flow is complete
+    LaunchedEffect(similarityUiState.shouldShowSheet, hasTriggeredSimilarity, similarityUiState.isLoading) {
+        if (hasTriggeredSimilarity && !similarityUiState.isLoading && !similarityUiState.shouldShowSheet) {
             onDismiss()
         }
     }
@@ -138,6 +160,20 @@ fun EvaluationOnboardingScreen(
 
             }
         }
+    }
+
+    // Similarity Opinion Sheet - shown after successful save
+    if (similarityUiState.shouldShowSheet && similarityUiState.addedPerfume != null) {
+        SimilarityOpinionSheet(
+            addedPerfume = similarityUiState.addedPerfume!!,
+            userCollection = similarityUiState.userCollection,
+            onSave = { similarTo, similarityPercent ->
+                similarityViewModel.saveSimilarityOpinion(similarTo, similarityPercent)
+            },
+            onDismiss = { similarityViewModel.dismiss() },
+            isSaving = similarityUiState.isSaving,
+            saveSuccess = similarityUiState.saveSuccess
+        )
     }
 }
 

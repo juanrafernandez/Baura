@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Cache directory for shared images -->
+    <cache-path
+        name="shared_images"
+        path="shared_images/" />
+    <!-- Cache directory for data exports -->
+    <cache-path
+        name="exports"
+        path="exports/" />
+</paths>

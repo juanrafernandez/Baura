@@ -96,7 +96,7 @@ firestore/
 
 ## Important Notes
 
-- Cache version: v11 (must match iOS for compatibility)
+- Cache version: v12 (local version, independent from iOS - used to force re-download on data format changes)
 - Supports Spanish (es) and English (en) localization
 - Uses same algorithm as iOS for recommendations
 - Shares Firestore data with iOS app

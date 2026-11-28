@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ fun AllTriedPerfumesScreen(
     onNavigateToPerfumeDetail: (String) -> Unit,
     viewModel: LibraryViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
 
     // Local filter state
@@ -122,7 +124,20 @@ fun AllTriedPerfumesScreen(
                 },
                 actions = {
                     // Share button
-                    IconButton(onClick = { /* TODO: Share functionality */ }) {
+                    IconButton(onClick = {
+                        val shareText = buildString {
+                            appendLine("Mis Perfumes Probados:")
+                            appendLine()
+                            filteredPerfumes.forEach { perfume ->
+                                appendLine("${perfume.perfumeName} - ${perfume.perfumeBrand} (${String.format("%.1f", perfume.personalRating)})")
+                            }
+                        }
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Compartir perfumes"))
+                    }) {
                         Icon(
                             imageVector = Icons.Default.Share,
                             contentDescription = "Compartir",
@@ -228,7 +243,7 @@ fun AllTriedPerfumesScreen(
             }
 
             // Perfume list
-            if (uiState.isLoading) {
+            if (uiState.isLoadingTriedPerfumes && !uiState.hasLoadedTriedPerfumes) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
