@@ -6,10 +6,12 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
+import com.jrlabs.baura.utils.AppLogger
 import dagger.hilt.android.HiltAndroidApp
 
 /**
@@ -25,6 +27,11 @@ class BauraApplication : Application(), ImageLoaderFactory {
 
         // Initialize Firebase
         FirebaseApp.initializeApp(this)
+
+        // App Check antes de usar Firestore o Auth, para que todas las peticiones lleven token.
+        // Si Firebase activa la obligación de App Check, sin esto Android deja de poder leer.
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(AppCheckProvider.factory())
+        AppLogger.info("BauraApplication", "App Check provider installed: ${AppCheckProvider.NAME}")
 
         // Configure Firestore with limited cache size to prevent OOM
         val cacheSettings = PersistentCacheSettings.newBuilder()

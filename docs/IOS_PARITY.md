@@ -30,7 +30,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - Android aún inicializa `CloudinaryService` con `api_secret` dentro del APK. Hay que quitar el SDK, el servicio y `Secrets.kt`.
 - Ninguna app debe llevar secretos de servidor.
 
-### P0.3 App Check
+### P0.3 App Check — código hecho (rama `feature/p0.3-app-check`); falta configurar Firebase Console
 - iOS usa App Check (App Attest, con el proveedor de depuración en DEBUG).
 - Android no tiene proveedor: en el log sale "No AppCheckProvider installed".
 - Hay que integrar **Play Integrity**, con el proveedor de depuración en debug, antes de que se active la obligación de App Check en Firebase. Si se activa antes, Android dejará de poder leer.
