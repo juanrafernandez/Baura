@@ -118,6 +118,9 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.storage)
     implementation(libs.firebase.crashlytics)
+    // App Check: Play Integrity en release; proveedor de depuración solo en debug (como iOS)
+    releaseImplementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     // Hilt - Dependency Injection
     implementation(libs.hilt.android)
