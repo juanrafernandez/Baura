@@ -26,7 +26,6 @@ sealed class AppError {
     data object Unauthorized : AppError()
     data object DataCorrupted : AppError()
     data class FirebaseError(val message: String) : AppError()
-    data class CloudinaryError(val message: String) : AppError()
     data class Unknown(val message: String) : AppError()
 
     val title: String
@@ -37,7 +36,6 @@ sealed class AppError {
             is Unauthorized -> "No Autorizado"
             is DataCorrupted -> "Datos Corruptos"
             is FirebaseError -> "Error de Firebase"
-            is CloudinaryError -> "Error de Imagen"
             is Unknown -> "Error Inesperado"
         }
 
@@ -49,14 +47,13 @@ sealed class AppError {
             is Unauthorized -> "No tienes permisos para acceder a este contenido. Intenta iniciar sesión de nuevo."
             is DataCorrupted -> "Los datos están corruptos o incompletos. Intenta limpiar la caché en Ajustes o reinstalar la app."
             is FirebaseError -> "Error al comunicarse con el servidor: ${translateFirebaseError(message)}"
-            is CloudinaryError -> "Error al procesar la imagen: $message"
             is Unknown -> "Ocurrió un error inesperado. Si el problema persiste, contáctanos.\n\nDetalles técnicos: $message"
         }
 
     val color: Color
         get() = when (this) {
             is NetworkUnavailable -> Color(0xFFFF9800) // Orange
-            is ServerError, is DataCorrupted, is FirebaseError, is CloudinaryError -> Color(0xFFF44336) // Red
+            is ServerError, is DataCorrupted, is FirebaseError -> Color(0xFFF44336) // Red
             is NotFound -> Color.Gray
             is Unauthorized -> Color(0xFFFFEB3B) // Yellow
             is Unknown -> Color(0xFF9C27B0) // Purple
@@ -68,7 +65,7 @@ sealed class AppError {
             is NotFound -> RecoveryType.GO_BACK
             is Unauthorized -> RecoveryType.LOGIN
             is DataCorrupted -> RecoveryType.CLEAR_CACHE
-            is FirebaseError, is CloudinaryError -> RecoveryType.RETRY
+            is FirebaseError -> RecoveryType.RETRY
             is Unknown -> RecoveryType.RETRY
         }
 
@@ -139,7 +136,6 @@ fun ErrorView(
                         is AppError.Unauthorized -> "🔒"
                         is AppError.DataCorrupted -> "📄"
                         is AppError.FirebaseError -> "🔥"
-                        is AppError.CloudinaryError -> "🖼️"
                         is AppError.Unknown -> "❓"
                     },
                     fontSize = 40.sp

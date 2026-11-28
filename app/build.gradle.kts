@@ -150,9 +150,6 @@ dependencies {
     implementation(libs.accompanist.systemuicontroller)
     implementation(libs.accompanist.permissions)
 
-    // Cloudinary
-    implementation(libs.cloudinary.android)
-
     // Testing - Unit Tests
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

@@ -10,19 +10,15 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
-import com.jrlabs.baura.data.remote.CloudinaryService
 import dagger.hilt.android.HiltAndroidApp
-import javax.inject.Inject
 
 /**
  * Application class for Baura - equivalent to PerfBetaApp in iOS
- * Initializes Firebase, Cloudinary and configures image caching (Coil)
+ * Initializes Firebase and configures image caching (Coil).
+ * Las imágenes se sirven desde el bucket público perfbeta-images: la app no lleva secretos de servidor
  */
 @HiltAndroidApp
 class BauraApplication : Application(), ImageLoaderFactory {
-
-    @Inject
-    lateinit var cloudinaryService: CloudinaryService
 
     override fun onCreate() {
         super.onCreate()
@@ -43,9 +39,6 @@ class BauraApplication : Application(), ImageLoaderFactory {
         FirebaseCrashlytics.getInstance().apply {
             setCrashlyticsCollectionEnabled(true)
         }
-
-        // Initialize Cloudinary
-        cloudinaryService.initialize(this)
     }
 
     /**
