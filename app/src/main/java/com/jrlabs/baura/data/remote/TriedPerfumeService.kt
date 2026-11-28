@@ -160,48 +160,6 @@ class TriedPerfumeService @Inject constructor(
     }
 
     /**
-     * Add tried perfume (legacy - for backwards compatibility)
-     */
-    @Deprecated("Use addTriedPerfume(TriedPerfume) instead")
-    suspend fun addTriedPerfumeLegacy(
-        perfumeId: String,
-        rating: Double? = null,
-        impressions: String? = null,
-        isOwned: Boolean = false,
-        perfumeName: String? = null,
-        perfumeBrand: String? = null,
-        perfumeImageUrl: String? = null
-    ): Result<String> {
-        val userId = currentUserId ?: return Result.failure(Exception("No user logged in"))
-
-        return try {
-            @Suppress("DEPRECATION")
-            val item = TriedPerfume(
-                perfumeId = perfumeId,
-                rating = rating ?: 0.0,
-                notes = impressions ?: "",
-                isOwned = isOwned,
-                perfumeName = perfumeName,
-                perfumeBrand = perfumeBrand,
-                perfumeImageURL = perfumeImageUrl,
-                triedAt = Timestamp.now(),
-                updatedAt = Timestamp.now()
-            )
-
-            val docRef = firestore.collection(COLLECTION_USERS)
-                .document(userId)
-                .collection(COLLECTION_TRIED)
-                .add(item)
-                .await()
-
-            Result.success(docRef.id)
-        } catch (e: Exception) {
-            AppLogger.error("TriedPerfumeService", "Failed to add tried perfume", e)
-            Result.failure(e)
-        }
-    }
-
-    /**
      * Update tried perfume (iOS parity - uses perfumeId as document ID)
      */
     suspend fun updateTriedPerfume(triedPerfume: TriedPerfume): Result<Unit> {
