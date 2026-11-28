@@ -1,0 +1,115 @@
+# Paridad con iOS (hoja de ruta)
+
+La app de Android se quedó en febrero de 2026. Desde entonces la app de iOS (repo `MyFragance`, proyecto `PerfBeta`) y el backend de Firebase han cambiado mucho. Aquí está todo lo que falta, ordenado por prioridad. Cada punto indica dónde está la referencia en iOS. El repo de iOS está en `~/Documents/GitHub/MyFragance`.
+
+Estado de partida, comprobado el 28 de noviembre de 2026 en la rama `wip/rescue-local-work`:
+- `./gradlew assembleDebug` compila y los 212 tests de `testDebugUnitTest` pasan.
+- En el emulador `Pixel_7`, inicia sesión, carga Inicio y Explorar, y las imágenes llegan desde el bucket `perfbeta-images` de Google Cloud Storage.
+- El catálogo local tenía **14.870 perfumes**, frente a los **16.868** de iOS. La sincronización de Android no está al día (ver P0.1).
+
+Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emulador antes de pedir el merge.
+
+---
+
+## P0 — Lo que puede romper o hacer que Google Play rechace la app
+
+### P0.1 Sincronización del catálogo como en iOS
+- **Versión del índice:** iOS va por la **v16** (`MetadataIndexManager.currentCacheVersion`). Si la caché guardada es de una versión anterior, iOS descarga el índice entero antes de mostrar la app (pantalla de carga, ver `StartupStrategy.swift`).
+- **Sincronización incremental con cursores del servidor**, no con el reloj del móvil:
+  - Hay dos cursores: `metadata_index_updates_cursor` (el `updatedAt` más reciente recibido) y `metadata_index_deletions_cursor`.
+  - Los cursores se guardan **después** de guardar la caché en disco.
+- **Borrados:** colección `deleted_perfumes` (la escribe el harness). Un perfume borrado no aparece en la consulta por `updatedAt`, así que hay que pedir esta colección y quitar esos ids de la caché.
+- **Una sola sincronización por sesión y solo después del login.** Antes del login Firestore rechaza las consultas.
+- **Cerrar sesión no borra el catálogo,** solo los datos del usuario.
+- **La caché va en almacenamiento permanente** (`filesDir`, no `cacheDir`), para que el sistema no la borre.
+- Referencias en iOS: `Services/MetadataIndexManager.swift`, `Services/Startup/AppStartupService.swift`, `Services/CacheManager.swift` (`clearUserData`).
+
+### P0.2 Quitar Cloudinary
+- iOS lo eliminó: las imágenes se sirven desde `https://storage.googleapis.com/perfbeta-images/...` y se suben desde el harness con el Admin SDK.
+- **La clave de Cloudinary está desactivada.**
+- Android aún inicializa `CloudinaryService` con `api_secret` dentro del APK. Hay que quitar el SDK, el servicio y `Secrets.kt`.
+- Ninguna app debe llevar secretos de servidor.
+
+### P0.3 App Check
+- iOS usa App Check (App Attest, con el proveedor de depuración en DEBUG).
+- Android no tiene proveedor: en el log sale "No AppCheckProvider installed".
+- Hay que integrar **Play Integrity**, con el proveedor de depuración en debug, antes de que se active la obligación de App Check en Firebase. Si se activa antes, Android dejará de poder leer.
+
+### P0.4 Reglas de Firestore
+- Las reglas actuales están en `MyFragance/firestore.rules`.
+- Limitan los campos y tamaños de lo que escribe el usuario: documento `users/{uid}`, `tried_perfumes`, `wishlist`, `profiles` y `community_similarities` (con agregados validados).
+- **Comprobar cada escritura de Android contra esas reglas.** En la prueba inicial solo se verificó la lectura.
+- Lo mejor es probar con el emulador de Firestore (`firebase emulators:start --only firestore,auth`, que necesita Java 21) o con la cuenta de prueba en el emulador de Android, mirando el logcat por `PERMISSION_DENIED`.
+
+### P0.5 Cuenta y RGPD (Google Play lo exige)
+- **Borrar la cuenta:** primero los datos del usuario (subcolecciones y documento) y después la cuenta de Auth, volviendo a autenticar si hace falta (también con Google).
+- **Exportar los datos del usuario.**
+- **Enlaces a términos y privacidad en el registro.** La política está en la web: https://baura.app (componente `PrivacyPolicy`).
+- Referencias en iOS: `Services/AuthService.swift`, `Views/SettingsTab/Components/AccountManagementView.swift`, PR #14.
+
+### P0.6 Verificación de email
+- Al registrarse se envía el correo de verificación, sin bloquear el registro.
+- En Ajustes aparece la fila "Confirma tu email" con un botón para reenviarlo.
+- Cuando el email queda verificado, se escribe una sola vez `emailVerified: true` en `users/{uid}`.
+- **Solo los votos de cuentas confirmadas cuentan en las valoraciones públicas** (Cloud Functions, `functions/verified.js`).
+- Referencias en iOS: `AuthService.sendEmailVerification()`, `refreshEmailVerificationPending()`, PR #13.
+
+### P0.7 No reescribir las recomendaciones en cada arranque
+- iOS solo recalcula si el catálogo ha cambiado después de `recommendationsUpdatedAt`.
+- Si no ha cambiado, solo actualiza esa fecha.
+- Referencias en iOS: `Services/Recommendation/RecommendationUpdateService.swift`, `ProfileService.markRecommendationsChecked`, PR #15.
+
+---
+
+## P1 — Funciones nuevas
+
+1. **Inicio rediseñado:**
+   - Perfume del día elegido entre los perfiles del usuario, con reacciones rápidas.
+   - Segunda fila con un perfume de la lista de deseos y una novedad (sin repetir el del día).
+   - Portada para usuarios sin perfil.
+   - iOS: `Views/HomeTab/`, `Services/Recommendation/DailyPerfumePicker.swift`, `DailyPerfumeStore.swift`, `HomeHighlights.swift`.
+2. **Búsqueda rápida y reconocimiento por cámara:**
+   - En Android, con ML Kit Text Recognition.
+   - **Portar la lógica, no reinventarla.** `PerfumeSearchMatcher.swift` es el emparejamiento: marca, nombre completo, palabras de variante, frase y palabras pegadas. `PerfumeCameraReading.swift` acumula el texto 5 s y espera 1 s, 2 s con variantes y 4 s si el nombre es solo la marca.
+   - Portar también sus tests: `PerfBetaTests/PerfumeQuickSearchTests.swift` y los casos reales de `CatalogCameraProbeTests.swift`.
+3. **Valoración de la comunidad:**
+   - Nota viva `ratingAverage`, que empieza en `popularity` y se mueve con las opiniones.
+   - Votos de duración y estela combinados con la estimación de la web.
+   - Un voto por usuario y perfume.
+   - Los agregados los calculan las Cloud Functions (codebase `community-ratings`). La app solo escribe la opinión del usuario.
+4. **Perfumes similares:**
+   - Puntuación normalizada de 0 a 100, etiqueta "Mismas notas" y botón "Similar a…" en los probados para votar, ver, cambiar o quitar el voto.
+   - El buscador del selector busca por palabras.
+   - iOS: `Views/PerfumeDetail/SimilarPerfumesView.swift`, `Services/SimilarityOpinionService.swift`.
+5. **Ficha del perfume:**
+   - Marcar como probado desde la ficha (y quitarlo de la lista de deseos).
+   - Probado y deseado son excluyentes.
+   - Tras marcarlo como probado, se ofrece añadir una opinión.
+   - Se confirma antes de quitarlo de probados.
+6. **Explorar:**
+   - Filtrar sobre el índice de metadata, no sobre el catálogo completo.
+   - Pull to refresh trae los cambios del catálogo.
+   - Opciones de filtro en español, y el filtro de estela debe funcionar.
+   - Búsqueda con debounce.
+7. **Pestañas:**
+   - La tercera pestaña se llama **"Perfiles"** (antes "Test"), con icono de persona y cabecera "MIS PERFILES".
+   - Mi Colección lleva un icono de frasco.
+   - La pestaña seleccionada va en dorado (`brandAccent`).
+8. **Registro:** requisitos de la contraseña como lista que se marca en vivo.
+9. **Datos honestos:** sin duración o estela, mostrar "No especificado" (nunca inventar un valor). Las keys de perfume se toman del catálogo, no se reconstruyen con marca y nombre.
+
+## P2 — Publicación
+- `versionCode` y `versionName`: hoy son 1 y 1.0.0.
+- Ficha de Google Play: hay capturas y gráficos en `play_store_*`, pero están desactualizados respecto al diseño nuevo.
+- Formulario de seguridad de datos de Play, coherente con la política de privacidad de la web.
+
+---
+
+## Cómo probar
+- `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`
+- `./gradlew assembleDebug testDebugUnitTest`
+- Emulador: `~/Library/Android/sdk/emulator/emulator -avd Pixel_7 -no-window` y `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+- **Cuentas de prueba** en el Firebase de producción: `baura.uitest1@example.com` y `baura.uitest2@example.com`.
+  - Las contraseñas están en `MyFragance/.uitest-credentials.json`, que es local y nunca se commitea.
+  - **Este repo es público:** nunca copiar contraseñas, `Secrets.kt`, `google-services.json` ni el keystore.
+- Leer el logcat de la app (`adb logcat --pid=$(adb shell pidof com.jrlabs.baura)`) y buscar `PERMISSION_DENIED` y excepciones.
