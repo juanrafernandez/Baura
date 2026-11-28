@@ -8,6 +8,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -34,6 +36,7 @@ import com.jrlabs.baura.ui.screens.perfume.SimilarCompositionScreen
 import com.jrlabs.baura.ui.screens.test.GiftProfileManagementScreen
 import com.jrlabs.baura.ui.screens.test.ProfileManagementScreen
 import com.jrlabs.baura.ui.screens.settings.CacheStatsScreen
+import com.jrlabs.baura.ui.screens.settings.AccountManagementScreen
 import com.jrlabs.baura.ui.screens.settings.EditProfileScreen
 import com.jrlabs.baura.ui.screens.splash.AnimatedSplashScreen
 import com.jrlabs.baura.data.local.MetadataIndexManager
@@ -61,6 +64,7 @@ sealed class Screen(val route: String) {
     data object GiftProfileManagement : Screen("gift_profile_management")
     data object EditProfile : Screen("edit_profile")
     data object CacheStats : Screen("cache_stats")
+    data object AccountManagement : Screen("account_management")
     data object PerfumeEvaluation : Screen("perfume_evaluation/{perfumeId}?isEditing={isEditing}") {
         fun createRoute(perfumeId: String, isEditing: Boolean = false) =
             "perfume_evaluation/$perfumeId?isEditing=$isEditing"
@@ -318,6 +322,9 @@ private fun MainAppNavigation(
                 onNavigateToCacheStats = {
                     navController.navigate(Screen.CacheStats.route)
                 },
+                onNavigateToAccountManagement = {
+                    navController.navigate(Screen.AccountManagement.route)
+                },
                 onNavigateToEvaluation = { perfumeId, isEditing ->
                     navController.navigate(Screen.PerfumeEvaluation.createRoute(perfumeId, isEditing))
                 },
@@ -430,6 +437,20 @@ private fun MainAppNavigation(
         composable(Screen.EditProfile.route) {
             EditProfileScreen(
                 onDismiss = { navController.popBackStack() }
+            )
+        }
+
+        // Gestión de cuenta (exportar datos y borrar la cuenta)
+        composable(Screen.AccountManagement.route) {
+            val context = LocalContext.current
+            AccountManagementScreen(
+                onDismiss = { navController.popBackStack() },
+                onAccountDeleted = {
+                    Toast.makeText(context, "Tu cuenta y todos tus datos se han eliminado", Toast.LENGTH_LONG).show()
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                    }
+                }
             )
         }
 

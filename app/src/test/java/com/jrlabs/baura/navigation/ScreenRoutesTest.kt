@@ -59,6 +59,11 @@ class ScreenRoutesTest {
     }
 
     @Test
+    fun `AccountManagement route is correct`() {
+        assertThat(Screen.AccountManagement.route).isEqualTo("account_management")
+    }
+
+    @Test
     fun `CacheStats route is correct`() {
         assertThat(Screen.CacheStats.route).isEqualTo("cache_stats")
     }
@@ -141,6 +146,7 @@ class ScreenRoutesTest {
             Screen.GiftProfileManagement.route,
             Screen.EditProfile.route,
             Screen.CacheStats.route,
+            Screen.AccountManagement.route,
             Screen.PerfumeEvaluation.route,
             Screen.AllTriedPerfumes.route,
             Screen.AllWishlist.route

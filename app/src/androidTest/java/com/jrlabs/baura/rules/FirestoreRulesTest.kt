@@ -9,17 +9,23 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.jrlabs.baura.data.local.CacheManager
+import com.jrlabs.baura.data.model.CommunitySimilarity
 import com.jrlabs.baura.data.model.RecommendedPerfume
 import com.jrlabs.baura.data.model.TriedPerfume
 import com.jrlabs.baura.data.model.UnifiedProfile
 import com.jrlabs.baura.data.remote.AuthService
 import com.jrlabs.baura.data.remote.ProfileService
 import com.jrlabs.baura.data.remote.RecommendationUpdateService
+import com.jrlabs.baura.data.remote.RequiresRecentLoginException
 import com.jrlabs.baura.data.remote.SimilarityOpinionService
 import com.jrlabs.baura.data.remote.TriedPerfumeService
 import com.jrlabs.baura.data.remote.UserService
 import com.jrlabs.baura.data.remote.WishlistService
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.tasks.await
 import org.junit.After
 import org.junit.Before
@@ -42,6 +48,9 @@ class FirestoreRulesTest {
     private lateinit var auth: FirebaseAuth
     private lateinit var firestore: FirebaseFirestore
     private lateinit var context: Context
+    private lateinit var email: String
+
+    private fun authService() = AuthService(auth, firestore, SimilarityOpinionService(firestore, auth))
 
     @Before
     fun setUp() = runBlocking {
@@ -63,8 +72,8 @@ class FirestoreRulesTest {
         firestore = FirebaseFirestore.getInstance(app)
 
         // Registro real: AuthService crea el documento users/{uid} (primera escritura a comprobar)
-        val email = "rules-${UUID.randomUUID()}@example.com"
-        val created = AuthService(auth, firestore).createUserWithEmail(email, "Test-password-123", "Rules Test")
+        email = "rules-${UUID.randomUUID()}@example.com"
+        val created = authService().createUserWithEmail(email, PASSWORD, "Rules Test")
         assertThat(created.exceptionOrNull()).isNull()
     }
 
@@ -178,8 +187,8 @@ class FirestoreRulesTest {
         SimilarityOpinionService(firestore, auth).saveSimilarityOpinion(a, b, 80).assertOk()
 
         auth.signOut()
-        AuthService(auth, firestore)
-            .createUserWithEmail("rules-${UUID.randomUUID()}@example.com", "Test-password-123", "Second").assertOk()
+        authService()
+            .createUserWithEmail("rules-${UUID.randomUUID()}@example.com", PASSWORD, "Second").assertOk()
         val second = SimilarityOpinionService(firestore, auth)
         second.saveSimilarityOpinion(b, a, 60).assertOk()
         second.removeSimilarityOpinion(b, a).assertOk()
@@ -189,8 +198,76 @@ class FirestoreRulesTest {
     fun deleteAccount_removesDataAndAuthUser() = runBlocking {
         WishlistService(auth, firestore).addToWishlist("dior_sauvage").assertOk()
         TriedPerfumeService(auth, firestore).addTriedPerfume(TriedPerfume(perfumeId = "dior_sauvage")).assertOk()
-        AuthService(auth, firestore).deleteAccount().assertOk()
+        authService().deleteAccount().assertOk()
         assertThat(auth.currentUser).isNull()
+    }
+
+    @Test
+    fun deleteAccount_retractsCommunityVotes() = runBlocking {
+        val a = "a_${UUID.randomUUID().toString().take(8)}"
+        val b = "b_${UUID.randomUUID().toString().take(8)}"
+        val c = "c_${UUID.randomUUID().toString().take(8)}"
+        val firstEmail = email
+        SimilarityOpinionService(firestore, auth).saveSimilarityOpinion(a, b, 80).assertOk()
+
+        // El segundo usuario vota el mismo par y otro par que solo vota él, y borra su cuenta
+        auth.signOut()
+        authService().createUserWithEmail("rules-${UUID.randomUUID()}@example.com", PASSWORD, "Second").assertOk()
+        val second = SimilarityOpinionService(firestore, auth)
+        second.saveSimilarityOpinion(b, a, 40).assertOk()
+        second.saveSimilarityOpinion(a, c, 70).assertOk()
+        authService().deleteAccount().assertOk()
+        assertThat(auth.currentUser).isNull()
+
+        // Queda solo el voto del primer usuario y el par que votó solo el segundo desaparece
+        authService().signInWithEmail(firstEmail, PASSWORD).assertOk()
+        val pair = firestore.collection("community_similarities")
+            .document(CommunitySimilarity.generateCommunityId(a, b)).get().await()
+        assertThat(pair.getLong("totalVotes")).isEqualTo(1)
+        assertThat(pair.getDouble("avgSimilarity")).isEqualTo(80.0)
+        val onlySecond = firestore.collection("community_similarities")
+            .document(CommunitySimilarity.generateCommunityId(a, c)).get().await()
+        assertThat(onlySecond.exists()).isFalse()
+    }
+
+    @Test
+    fun deleteAccount_withoutRecentLogin_keepsAccountAndData() = runBlocking {
+        WishlistService(auth, firestore).addToWishlist("dior_sauvage").assertOk()
+        val service = authService().apply { now = { System.currentTimeMillis() + 10 * 60_000 } }
+
+        val result = service.deleteAccount()
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(RequiresRecentLoginException::class.java)
+        assertThat(auth.currentUser).isNotNull()
+        assertThat(WishlistService(auth, firestore).isInWishlist("dior_sauvage")).isTrue()
+    }
+
+    @Test
+    fun reauthenticate_thenDelete() = runBlocking {
+        val service = authService()
+        assertThat(service.currentAuthProvider()).isEqualTo("password")
+        assertThat(service.reauthenticate("wrong-password").exceptionOrNull()?.message)
+            .isEqualTo("La contraseña es incorrecta")
+        service.reauthenticate(PASSWORD).assertOk()
+        service.deleteAccount().assertOk()
+        assertThat(auth.currentUser).isNull()
+    }
+
+    @Test
+    fun exportUserData_includesEveryCollection() = runBlocking {
+        WishlistService(auth, firestore).addToWishlist("dior_sauvage").assertOk()
+        TriedPerfumeService(auth, firestore).addTriedPerfume(TriedPerfume(perfumeId = "chanel_bleu")).assertOk()
+        SimilarityOpinionService(firestore, auth).saveSimilarityOpinion("dior_sauvage", "chanel_bleu", 70).assertOk()
+
+        val json = Json.parseToJsonElement(authService().exportUserData("1.0.0").getOrThrow()).jsonObject
+
+        assertThat(json["exportInfo"]!!.jsonObject["userId"]!!.jsonPrimitive.content).isEqualTo(uid)
+        assertThat(json["profile"]!!.jsonObject["displayName"]!!.jsonPrimitive.content).isEqualTo("Rules Test")
+        assertThat(json["wishlist"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content })
+            .containsExactly("dior_sauvage")
+        assertThat(json["triedPerfumes"]!!.jsonArray).hasSize(1)
+        assertThat(json["similarityOpinions"]!!.jsonArray).hasSize(1)
+        assertThat(json["olfactiveProfiles"]!!.jsonArray).isEmpty()
     }
 
     // Controles: si estas escrituras pasaran, el emulador no estaría aplicando las reglas
@@ -214,6 +291,7 @@ class FirestoreRulesTest {
 
     companion object {
         private const val APP_NAME = "rules-test"
+        private const val PASSWORD = "Test-password-123"
         private const val PROJECT_ID = "demo-baura"
         private const val HOST = "10.0.2.2" // el host visto desde el emulador de Android
     }
