@@ -24,7 +24,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - **La caché va en almacenamiento permanente** (`filesDir`, no `cacheDir`), para que el sistema no la borre.
 - Referencias en iOS: `Services/MetadataIndexManager.swift`, `Services/Startup/AppStartupService.swift`, `Services/CacheManager.swift` (`clearUserData`).
 
-### P0.2 Quitar Cloudinary
+### P0.2 Quitar Cloudinary — hecho (rama `feature/p0.2-remove-cloudinary`)
 - iOS lo eliminó: las imágenes se sirven desde `https://storage.googleapis.com/perfbeta-images/...` y se suben desde el harness con el Admin SDK.
 - **La clave de Cloudinary está desactivada.**
 - Android aún inicializa `CloudinaryService` con `api_secret` dentro del APK. Hay que quitar el SDK, el servicio y `Secrets.kt`.

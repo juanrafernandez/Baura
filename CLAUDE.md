@@ -31,7 +31,7 @@ Baura es la versión Android de la aplicación de descubrimiento de perfumes. Es
 ```
 app/src/main/java/com/jrlabs/baura/
 ├── app/                    # Application & MainActivity
-├── config/                 # Configuration & Secrets
+├── config/                 # Configuration (sin secretos: la app no lleva secretos de servidor)
 ├── data/
 │   ├── local/             # CacheManager, MetadataIndexManager
 │   ├── model/             # Data models (Perfume, User, Profile, etc.)
@@ -108,7 +108,7 @@ firestore/
 ## Important Notes
 
 - Versión del índice del catálogo: **16**, la misma que iOS (`MetadataIndexManager.CURRENT_INDEX_VERSION`). Subirla obliga a descargar el índice entero. El sync incremental usa cursores con la hora del servidor (`updatedAt` y `deleted_perfumes.deletedAt`), corre una vez por sesión tras el login (`AppStartupService`) y la caché vive en `filesDir`
-- Las imágenes se sirven desde `https://storage.googleapis.com/perfbeta-images/`; Cloudinary ya no se usa (ver P0.2)
+- Las imágenes se sirven desde `https://storage.googleapis.com/perfbeta-images/` y las sube el harness. Cloudinary y `Secrets.kt` se eliminaron: la app no debe llevar secretos de servidor
 - Supports Spanish (es) and English (en) localization
 - Uses same algorithm as iOS for recommendations
 - Shares Firestore data with iOS app
