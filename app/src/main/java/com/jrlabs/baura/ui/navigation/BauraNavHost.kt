@@ -37,6 +37,8 @@ import com.jrlabs.baura.ui.screens.settings.CacheStatsScreen
 import com.jrlabs.baura.ui.screens.settings.EditProfileScreen
 import com.jrlabs.baura.ui.screens.splash.AnimatedSplashScreen
 import com.jrlabs.baura.data.local.MetadataIndexManager
+import com.jrlabs.baura.data.remote.AppStartupService
+import androidx.compose.foundation.background
 import com.jrlabs.baura.ui.theme.AppColors
 import com.jrlabs.baura.utils.AppLogger
 import kotlinx.coroutines.launch
@@ -82,10 +84,12 @@ fun BauraNavHost(
     authViewModel: AuthViewModel = hiltViewModel(),
     launchCoordinator: AppLaunchCoordinator,
     metadataIndexManager: MetadataIndexManager,
+    appStartupService: AppStartupService,
     pendingDeepLink: DeepLinkHandler.DeepLinkDestination? = null,
     onDeepLinkHandled: () -> Unit = {}
 ) {
     val authState by authViewModel.authState.collectAsState()
+    val isDownloadingCatalog by appStartupService.isDownloadingCatalog.collectAsState()
     val currentPhase by launchCoordinator.currentPhase.collectAsState()
     val isDataLoaded by launchCoordinator.isDataLoaded.collectAsState()
     val scope = rememberCoroutineScope()
@@ -96,11 +100,15 @@ fun BauraNavHost(
         launchCoordinator.initialize()
 
         // PRE-LOAD MetadataIndex during splash (like iOS)
-        // This ensures HomeViewModel has instant access to perfume metadata
+        // Sin sesión solo se lee de disco: antes del login Firestore rechaza las consultas
+        // (la descarga la hace AppStartupService tras el login)
         val startTime = System.currentTimeMillis()
         try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                metadataIndexManager.getAllMetadata()
+                val canLoadWithoutNetwork = metadataIndexManager.hasCurrentIndex() && metadataIndexManager.hasCachedIndex()
+                if (authViewModel.authState.value.isAuthenticated || canLoadWithoutNetwork) {
+                    metadataIndexManager.getAllMetadata()
+                }
             }
             val elapsed = System.currentTimeMillis() - startTime
             AppLogger.debug("BauraNavHost", ">>> MetadataIndex PRE-LOADED in ${elapsed}ms")
@@ -111,6 +119,21 @@ fun BauraNavHost(
         // Mark data as loaded AFTER metadata is in memory
         launchCoordinator.dataLoadDidComplete()
         AppLogger.debug("BauraNavHost", ">>> LaunchedEffect DONE")
+    }
+
+    // Arranque del catálogo una vez por sesión, solo con sesión iniciada; al cerrar sesión
+    // (o borrar la cuenta) se borran los datos del usuario pero no el catálogo
+    var lastUserId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(authState.userId) {
+        val userId = authState.userId
+        val previous = lastUserId
+        if (previous != null && previous != userId) {
+            appStartupService.clearUserCache(previous)
+        }
+        lastUserId = userId
+        if (userId != null) {
+            appStartupService.onUserAuthenticated(userId)
+        }
     }
 
     // Show content based on launch phase
@@ -156,14 +179,27 @@ fun BauraNavHost(
 
             is LaunchPhase.Ready -> {
                 // Main app navigation
-                MainAppNavigation(
-                    navController = navController,
-                    authViewModel = authViewModel,
-                    authState = authState,
-                    launchCoordinator = launchCoordinator,
-                    pendingDeepLink = pendingDeepLink,
-                    onDeepLinkHandled = onDeepLinkHandled
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    MainAppNavigation(
+                        navController = navController,
+                        authViewModel = authViewModel,
+                        authState = authState,
+                        launchCoordinator = launchCoordinator,
+                        pendingDeepLink = pendingDeepLink,
+                        onDeepLinkHandled = onDeepLinkHandled
+                    )
+                    // Sin catálogo al día no se entra (como iOS): pantalla de carga mientras se descarga entero
+                    if (authState.isAuthenticated && isDownloadingCatalog) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(AppColors.backgroundPrimary),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = AppColors.brandAccent)
+                        }
+                    }
+                }
             }
         }
     }

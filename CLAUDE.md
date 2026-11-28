@@ -107,7 +107,7 @@ firestore/
 
 ## Important Notes
 
-- Cache version: v12 (local version, independent from iOS - used to force re-download on data format changes). iOS va por la v16 y sincroniza con cursores y `deleted_perfumes`: ver P0.1 en `docs/IOS_PARITY.md`
+- Versión del índice del catálogo: **16**, la misma que iOS (`MetadataIndexManager.CURRENT_INDEX_VERSION`). Subirla obliga a descargar el índice entero. El sync incremental usa cursores con la hora del servidor (`updatedAt` y `deleted_perfumes.deletedAt`), corre una vez por sesión tras el login (`AppStartupService`) y la caché vive en `filesDir`
 - Las imágenes se sirven desde `https://storage.googleapis.com/perfbeta-images/`; Cloudinary ya no se usa (ver P0.2)
 - Supports Spanish (es) and English (en) localization
 - Uses same algorithm as iOS for recommendations
@@ -128,8 +128,8 @@ firestore/
 ## Commands
 
 ```bash
-# JDK de Android Studio (el sistema no tiene Java)
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+# JDK 21 de Homebrew. El JDK de Android Studio es ahora Java 25, que Gradle 8.13 no soporta
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
 # Build debug APK
 ./gradlew assembleDebug

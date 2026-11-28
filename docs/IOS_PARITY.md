@@ -13,7 +13,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 
 ## P0 — Lo que puede romper o hacer que Google Play rechace la app
 
-### P0.1 Sincronización del catálogo como en iOS
+### P0.1 Sincronización del catálogo como en iOS — hecho (rama `feature/p0.1-catalog-sync`)
 - **Versión del índice:** iOS va por la **v16** (`MetadataIndexManager.currentCacheVersion`). Si la caché guardada es de una versión anterior, iOS descarga el índice entero antes de mostrar la app (pantalla de carga, ver `StartupStrategy.swift`).
 - **Sincronización incremental con cursores del servidor**, no con el reloj del móvil:
   - Hay dos cursores: `metadata_index_updates_cursor` (el `updatedAt` más reciente recibido) y `metadata_index_deletions_cursor`.
@@ -106,7 +106,8 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 ---
 
 ## Cómo probar
-- `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`
+- `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` (el JDK de Android Studio es Java 25 y Gradle 8.13 no lo soporta)
+- La carpeta del repo la sincroniza iCloud y a veces crea copias "`fichero 2`". Si la build falla con un error de Hilt sobre `... 2.java`, borra `app/build`. Si `git fetch` falla, borra `.git/refs/remotes/origin/HEAD 2`.
 - `./gradlew assembleDebug testDebugUnitTest`
 - Emulador: `~/Library/Android/sdk/emulator/emulator -avd Pixel_7 -no-window` y `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 - **Cuentas de prueba** en el Firebase de producción: `baura.uitest1@example.com` y `baura.uitest2@example.com`.
