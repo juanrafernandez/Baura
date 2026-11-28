@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.jrlabs.baura.R
+import com.jrlabs.baura.data.model.Brand
 import com.jrlabs.baura.data.model.Note
+import com.jrlabs.baura.data.model.PerfumeMetadata
 import com.jrlabs.baura.data.model.UnifiedProfile
 import com.jrlabs.baura.ui.components.buttons.AppButton
 import com.jrlabs.baura.ui.components.buttons.AppButtonStyle
@@ -498,17 +500,9 @@ private fun ProfileCard(
     val familyKeys = listOf(profile.primaryFamily) + profile.subfamilies.take(2)
 
     // Calculate filter count
-    val filterCount = (profile.dismissedPerfumeIds?.size ?: 0)
-    val viewFilterCount = profile.viewFilters?.let { filters ->
-        listOfNotNull(
-            filters.gender?.takeIf { it.isNotEmpty() },
-            filters.season?.takeIf { it.isNotEmpty() },
-            filters.occasion?.takeIf { it.isNotEmpty() },
-            filters.price?.takeIf { it.isNotEmpty() },
-            filters.marketSegment?.takeIf { it.isNotEmpty() }
-        ).size
-    } ?: 0
-    val totalFilterCount = filterCount + viewFilterCount
+    val dismissedCount = profile.dismissedPerfumeIds?.size ?: 0
+    val viewFilterCount = profile.viewFilters?.activeFilterCount ?: 0
+    val totalFilterCount = dismissedCount + viewFilterCount
 
     Surface(
         modifier = Modifier
@@ -791,36 +785,21 @@ private fun QuestionFlowScreen(
                     if (uiState.isNotesQuestion) {
                         // Notes autocomplete search
                         item {
-                            NotesSearchField(
+                            AutocompleteSearchField(
                                 query = uiState.noteSearchQuery,
                                 onQueryChange = { viewModel.updateNoteSearchQuery(it) },
-                                placeholder = currentQuestion.placeholder ?: "Oud, iris, ambroxan, iso e super..."
+                                placeholder = currentQuestion.placeholder ?: "vainilla, sándalo, bergamota..."
                             )
                         }
 
-                        // Selection counter (iOS style)
+                        // Selection counter
                         item {
                             val maxSelections = currentQuestion.maxSelections ?: 10
-                            Row(
-                                modifier = Modifier.padding(top = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (uiState.selectedNotes.isNotEmpty()) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = Color(0xFF4CAF50),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                                Text(
-                                    text = "${uiState.selectedNotes.size}/$maxSelections notas seleccionadas",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = AppColors.textSecondary
-                                )
-                            }
+                            AutocompleteSelectionCounter(
+                                count = uiState.selectedNotes.size,
+                                max = maxSelections,
+                                label = "notas seleccionadas"
+                            )
                         }
 
                         // Autocomplete suggestions
@@ -833,7 +812,7 @@ private fun QuestionFlowScreen(
                             }
                         }
 
-                        // Selected notes list (iOS style - vertical cards)
+                        // Selected notes list
                         if (uiState.selectedNotes.isNotEmpty()) {
                             item {
                                 Spacer(modifier = Modifier.height(16.dp))
@@ -849,6 +828,106 @@ private fun QuestionFlowScreen(
                                 SelectedNoteCard(
                                     note = note,
                                     onRemove = { viewModel.removeNote(note) }
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
+                    } else if (uiState.isBrandsQuestion) {
+                        // Brands autocomplete search
+                        item {
+                            AutocompleteSearchField(
+                                query = uiState.brandSearchQuery,
+                                onQueryChange = { viewModel.updateBrandSearchQuery(it) },
+                                placeholder = currentQuestion.placeholder ?: "Dior, Chanel, Guerlain..."
+                            )
+                        }
+
+                        // Selection counter
+                        item {
+                            val maxSelections = currentQuestion.maxSelections ?: 5
+                            AutocompleteSelectionCounter(
+                                count = uiState.selectedBrands.size,
+                                max = maxSelections,
+                                label = "marcas seleccionadas"
+                            )
+                        }
+
+                        // Autocomplete suggestions
+                        if (uiState.filteredBrands.isNotEmpty()) {
+                            item {
+                                BrandsSuggestionsList(
+                                    brands = uiState.filteredBrands,
+                                    onBrandSelected = { viewModel.selectBrand(it) }
+                                )
+                            }
+                        }
+
+                        // Selected brands list
+                        if (uiState.selectedBrands.isNotEmpty()) {
+                            item {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "Marcas seleccionadas:",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = AppColors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            items(uiState.selectedBrands) { brand ->
+                                SelectedBrandCard(
+                                    brand = brand,
+                                    onRemove = { viewModel.removeBrand(brand) }
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
+                    } else if (uiState.isPerfumesQuestion) {
+                        // Perfumes autocomplete search
+                        item {
+                            AutocompleteSearchField(
+                                query = uiState.perfumeSearchQuery,
+                                onQueryChange = { viewModel.updatePerfumeSearchQuery(it) },
+                                placeholder = currentQuestion.placeholder ?: "Sauvage, Bleu de Chanel..."
+                            )
+                        }
+
+                        // Selection counter
+                        item {
+                            val maxSelections = currentQuestion.maxSelections ?: 3
+                            AutocompleteSelectionCounter(
+                                count = uiState.selectedPerfumes.size,
+                                max = maxSelections,
+                                label = "perfumes seleccionados"
+                            )
+                        }
+
+                        // Autocomplete suggestions
+                        if (uiState.filteredPerfumes.isNotEmpty()) {
+                            item {
+                                PerfumesSuggestionsList(
+                                    perfumes = uiState.filteredPerfumes,
+                                    onPerfumeSelected = { viewModel.selectPerfume(it) }
+                                )
+                            }
+                        }
+
+                        // Selected perfumes list
+                        if (uiState.selectedPerfumes.isNotEmpty()) {
+                            item {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "Perfumes seleccionados:",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = AppColors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            items(uiState.selectedPerfumes) { perfume ->
+                                SelectedPerfumeCard(
+                                    perfume = perfume,
+                                    onRemove = { viewModel.removePerfume(perfume) }
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
@@ -875,8 +954,8 @@ private fun QuestionFlowScreen(
             }
         }
 
-        // Bottom navigation - Continuar button (for multi-select and notes questions)
-        if (uiState.isMultiSelect || uiState.isNotesQuestion) {
+        // Bottom navigation - Continuar button (for multi-select and autocomplete questions)
+        if (uiState.isMultiSelect || uiState.isAutocompleteQuestion) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1419,4 +1498,296 @@ private fun SelectedNoteCard(
             }
         }
     }
+}
+
+/**
+ * Generic autocomplete search field (used for notes, brands, perfumes)
+ */
+@Composable
+private fun AutocompleteSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(
+                width = 1.dp,
+                color = AppColors.borderSecondary,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = AppColors.textTertiary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = TextStyle(
+                    fontSize = 16.sp,
+                    color = AppColors.textPrimary
+                ),
+                cursorBrush = SolidColor(AppColors.brandAccent),
+                singleLine = true,
+                decorationBox = { innerTextField ->
+                    if (query.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            fontSize = 16.sp,
+                            color = AppColors.textTertiary
+                        )
+                    }
+                    innerTextField()
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Generic selection counter for autocomplete (iOS style)
+ */
+@Composable
+private fun AutocompleteSelectionCounter(
+    count: Int,
+    max: Int,
+    label: String
+) {
+    Row(
+        modifier = Modifier.padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (count > 0) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = Color(0xFF4CAF50),
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Text(
+            text = "$count/$max $label",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Normal,
+            color = AppColors.textSecondary
+        )
+    }
+}
+
+/**
+ * List of autocomplete suggestions for brands
+ */
+@Composable
+private fun BrandsSuggestionsList(
+    brands: List<Brand>,
+    onBrandSelected: (Brand) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(
+                width = 1.dp,
+                color = AppColors.borderSecondary,
+                shape = RoundedCornerShape(12.dp)
+            )
+    ) {
+        brands.forEachIndexed { index, brand ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onBrandSelected(brand) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = brand.name,
+                    fontSize = 15.sp,
+                    color = AppColors.textPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (index < brands.lastIndex) {
+                HorizontalDivider(
+                    color = AppColors.borderSecondary.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Card for a selected brand
+ */
+@Composable
+private fun SelectedBrandCard(
+    brand: Brand,
+    onRemove: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = AppColors.brandAccent.copy(alpha = 0.08f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = brand.name,
+                fontSize = 15.sp,
+                color = AppColors.brandAccent,
+                fontWeight = FontWeight.Medium
+            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.textTertiary.copy(alpha = 0.2f))
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Eliminar",
+                    tint = AppColors.textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * List of autocomplete suggestions for perfumes
+ */
+@Composable
+private fun PerfumesSuggestionsList(
+    perfumes: List<PerfumeMetadata>,
+    onPerfumeSelected: (PerfumeMetadata) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(
+                width = 1.dp,
+                color = AppColors.borderSecondary,
+                shape = RoundedCornerShape(12.dp)
+            )
+    ) {
+        perfumes.forEachIndexed { index, perfume ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPerfumeSelected(perfume) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = perfume.name,
+                        fontSize = 15.sp,
+                        color = AppColors.textPrimary
+                    )
+                    Text(
+                        text = formatBrandName(perfume.brand),
+                        fontSize = 12.sp,
+                        color = AppColors.textTertiary
+                    )
+                }
+            }
+            if (index < perfumes.lastIndex) {
+                HorizontalDivider(
+                    color = AppColors.borderSecondary.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Card for a selected perfume
+ */
+@Composable
+private fun SelectedPerfumeCard(
+    perfume: PerfumeMetadata,
+    onRemove: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = AppColors.brandAccent.copy(alpha = 0.08f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = perfume.name,
+                    fontSize = 15.sp,
+                    color = AppColors.brandAccent,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = formatBrandName(perfume.brand),
+                    fontSize = 12.sp,
+                    color = AppColors.textSecondary
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.textTertiary.copy(alpha = 0.2f))
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Eliminar",
+                    tint = AppColors.textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Format brand key to display name
+ */
+private fun formatBrandName(brandKey: String): String {
+    return brandKey.replace("_", " ")
+        .split(" ")
+        .joinToString(" ") { word ->
+            word.replaceFirstChar { it.uppercase() }
+        }
 }

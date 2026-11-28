@@ -3,6 +3,7 @@ package com.jrlabs.baura.data.remote
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.jrlabs.baura.data.local.CacheManager
@@ -39,66 +40,95 @@ class ProfileService @Inject constructor(
     /**
      * Get all profiles for current user as Flow
      * Loads from local cache first (instant), then updates from Firestore
+     * Waits for auth state if user is not yet authenticated
      */
     fun getProfilesFlow(): Flow<List<UnifiedProfile>> = callbackFlow {
-        val userId = currentUserId
-        AppLogger.Profile.info(">>> getProfilesFlow called, userId=$userId")
-        if (userId == null) {
-            AppLogger.Profile.info(">>> userId is NULL, sending empty list")
-            trySend(emptyList())
-            close()
-            return@callbackFlow
-        }
+        var firestoreListener: ListenerRegistration? = null
+        var authListener: FirebaseAuth.AuthStateListener? = null
 
-        // 1. First, load from local cache on IO thread (fast)
-        serviceScope.launch {
-            try {
-                val startTime = System.currentTimeMillis()
-                val cachedProfiles = cacheManager.load<List<UnifiedProfile>>(
-                    "${CacheManager.KEY_USER_PROFILES}_$userId"
-                )
-                val elapsed = System.currentTimeMillis() - startTime
-                if (!cachedProfiles.isNullOrEmpty()) {
-                    AppLogger.Profile.info("Profiles from LOCAL cache: ${cachedProfiles.size} (${elapsed}ms)")
-                    trySend(cachedProfiles)
+        fun startListeningToProfiles(userId: String) {
+            // 1. First, load from local cache on IO thread (fast)
+            serviceScope.launch {
+                try {
+                    val startTime = System.currentTimeMillis()
+                    val cachedProfiles = cacheManager.load<List<UnifiedProfile>>(
+                        "${CacheManager.KEY_USER_PROFILES}_$userId"
+                    )
+                    val elapsed = System.currentTimeMillis() - startTime
+                    if (!cachedProfiles.isNullOrEmpty()) {
+                        AppLogger.Profile.info("Profiles from LOCAL cache: ${cachedProfiles.size} (${elapsed}ms)")
+                        trySend(cachedProfiles)
+                    }
+                } catch (e: Exception) {
+                    AppLogger.Profile.error("Error loading from local cache", e)
                 }
-            } catch (e: Exception) {
-                AppLogger.Profile.error("Error loading from local cache", e)
             }
-        }
 
-        // 2. Then listen to Firestore for updates
-        // Note: Don't use orderBy here - documents without updatedDate would be excluded
-        val listener = firestore.collection(COLLECTION_USERS)
-            .document(userId)
-            .collection(COLLECTION_PROFILES)
-            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
-                if (error != null) {
-                    AppLogger.Profile.error("Error listening to profiles", error)
-                    return@addSnapshotListener
-                }
-                val profiles = snapshot?.documents?.mapNotNull { doc ->
-                    doc.toObject(UnifiedProfile::class.java)?.copy(id = doc.id)
-                }?.sortedByDescending { it.updatedDate?.seconds ?: 0L } ?: emptyList()
+            // 2. Then listen to Firestore for updates
+            firestoreListener = firestore.collection(COLLECTION_USERS)
+                .document(userId)
+                .collection(COLLECTION_PROFILES)
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                    if (error != null) {
+                        AppLogger.Profile.error("Error listening to profiles", error)
+                        return@addSnapshotListener
+                    }
+                    val profiles = snapshot?.documents?.mapNotNull { doc ->
+                        doc.toObject(UnifiedProfile::class.java)?.copy(id = doc.id)
+                    }?.sortedByDescending { it.updatedDate?.seconds ?: 0L } ?: emptyList()
 
-                val source = if (snapshot?.metadata?.isFromCache == true) "Firestore cache" else "server"
-                AppLogger.Profile.info("Profiles from $source: ${profiles.size}")
-                trySend(profiles)
+                    val source = if (snapshot?.metadata?.isFromCache == true) "Firestore cache" else "server"
+                    AppLogger.Profile.info("Profiles from $source: ${profiles.size}")
+                    trySend(profiles)
 
-                // 3. Save to local cache when we get data from server
-                if (snapshot?.metadata?.isFromCache == false && profiles.isNotEmpty()) {
-                    serviceScope.launch {
-                        try {
-                            cacheManager.save(profiles, "${CacheManager.KEY_USER_PROFILES}_$userId")
-                            AppLogger.Profile.info("Saved ${profiles.size} profiles to local cache")
-                        } catch (e: Exception) {
-                            AppLogger.Profile.error("Error saving to local cache", e)
+                    // 3. Save to local cache when we get data from server
+                    if (snapshot?.metadata?.isFromCache == false && profiles.isNotEmpty()) {
+                        serviceScope.launch {
+                            try {
+                                cacheManager.save(profiles, "${CacheManager.KEY_USER_PROFILES}_$userId")
+                                AppLogger.Profile.info("Saved ${profiles.size} profiles to local cache")
+                            } catch (e: Exception) {
+                                AppLogger.Profile.error("Error saving to local cache", e)
+                            }
                         }
                     }
                 }
-            }
+        }
 
-        awaitClose { listener.remove() }
+        val userId = currentUserId
+        AppLogger.Profile.info(">>> getProfilesFlow called, userId=$userId")
+
+        if (userId != null) {
+            // User is already authenticated, start listening immediately
+            startListeningToProfiles(userId)
+        } else {
+            // User not yet authenticated, wait for auth state change
+            AppLogger.Profile.info(">>> userId is NULL, waiting for auth state...")
+            trySend(emptyList()) // Send empty list initially
+
+            authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                val newUserId = firebaseAuth.currentUser?.uid
+                AppLogger.Profile.info(">>> Auth state changed, newUserId=$newUserId")
+                if (newUserId != null) {
+                    // User signed in, start listening to profiles
+                    startListeningToProfiles(newUserId)
+                    // Remove auth listener after we have a user
+                    authListener?.let { auth.removeAuthStateListener(it) }
+                    authListener = null
+                } else {
+                    // User signed out, send empty list
+                    firestoreListener?.remove()
+                    firestoreListener = null
+                    trySend(emptyList())
+                }
+            }
+            auth.addAuthStateListener(authListener!!)
+        }
+
+        awaitClose {
+            firestoreListener?.remove()
+            authListener?.let { auth.removeAuthStateListener(it) }
+        }
     }
 
     /**

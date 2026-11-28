@@ -2,12 +2,14 @@ package com.jrlabs.baura.ui.screens.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.model.TriedPerfume
 import com.jrlabs.baura.data.model.WishlistItem
 import com.jrlabs.baura.data.remote.TriedPerfumeService
 import com.jrlabs.baura.data.remote.WishlistService
-import com.jrlabs.baura.data.repository.PerfumeRepository
+import com.jrlabs.baura.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,13 +45,15 @@ data class EnrichedWishlistItem(
 
 /**
  * LibraryViewModel - Manages library screen state
- * Enriches tried perfumes and wishlist items with perfume details (family, rating)
+ *
+ * OPTIMIZED: Uses MetadataIndexManager for instant local lookups (like iOS)
+ * instead of making Firebase calls for each perfume.
  */
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val wishlistService: WishlistService,
     private val triedPerfumeService: TriedPerfumeService,
-    private val perfumeRepository: PerfumeRepository
+    private val metadataIndexManager: MetadataIndexManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -60,72 +64,100 @@ class LibraryViewModel @Inject constructor(
     }
 
     private fun loadData() {
+        // Load wishlist with separate loading flag
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-
-            // Load wishlist and enrich with perfume data
             wishlistService.getWishlistFlow().collect { items ->
-                val enrichedItems = enrichWishlistItems(items)
-                _uiState.update { it.copy(wishlistItems = enrichedItems, isLoading = false) }
+                // Enrich on IO thread using local metadata index (no Firebase calls!)
+                val enrichedItems = enrichWishlistItemsFromIndex(items)
+                _uiState.update {
+                    it.copy(
+                        wishlistItems = enrichedItems,
+                        isLoadingWishlist = false,
+                        hasLoadedWishlist = true
+                    )
+                }
             }
         }
 
+        // Load tried perfumes with separate loading flag
         viewModelScope.launch {
-            // Load tried perfumes and enrich with perfume data
             triedPerfumeService.getTriedPerfumesFlow().collect { items ->
-                val enrichedItems = enrichTriedPerfumes(items)
-                _uiState.update { it.copy(triedPerfumes = enrichedItems) }
+                // Enrich on IO thread using local metadata index (no Firebase calls!)
+                val enrichedItems = enrichTriedPerfumesFromIndex(items)
+                _uiState.update {
+                    it.copy(
+                        triedPerfumes = enrichedItems,
+                        isLoadingTriedPerfumes = false,
+                        hasLoadedTriedPerfumes = true
+                    )
+                }
             }
         }
     }
 
     /**
-     * Enrich tried perfumes with family and global rating from perfume data
+     * Enrich tried perfumes using LOCAL metadata index (like iOS)
+     * NO Firebase calls - instant lookup from memory cache
      * Sorted by personal rating (highest first), with 0-rated at the end
      */
-    private suspend fun enrichTriedPerfumes(items: List<TriedPerfume>): List<EnrichedTriedPerfume> {
+    private suspend fun enrichTriedPerfumesFromIndex(items: List<TriedPerfume>): List<EnrichedTriedPerfume> {
         if (items.isEmpty()) return emptyList()
 
+        val startTime = System.currentTimeMillis()
         val perfumeIds = items.map { it.perfumeId }
-        val perfumes = perfumeRepository.getPerfumesByIds(perfumeIds)
-        val perfumeMap = perfumes.associateBy { it.id }
 
-        return items.map { item ->
-            val perfume = perfumeMap[item.perfumeId]
+        // Fast local lookup from metadata index (O(n) memory search, no network!)
+        val metadataMap = metadataIndexManager.getByIdsOrKeys(perfumeIds)
+
+        val result = items.map { item ->
+            val metadata = metadataMap[item.perfumeId]
             EnrichedTriedPerfume(
                 perfumeId = item.perfumeId,
-                perfumeName = perfume?.name ?: item.perfumeName ?: item.perfumeId.replace("_", " "),
-                perfumeBrand = perfume?.brandName?.ifEmpty { perfume.brand } ?: item.perfumeBrand ?: "",
-                perfumeImageURL = perfume?.imageURL ?: item.perfumeImageURL,
-                family = perfume?.family,
-                perfumeGender = perfume?.gender,
+                perfumeName = metadata?.name ?: item.perfumeName ?: item.perfumeId.replace("_", " "),
+                perfumeBrand = metadata?.brand ?: item.perfumeBrand ?: "",
+                perfumeImageURL = metadata?.imageURL ?: item.perfumeImageURL,
+                family = metadata?.family,
+                perfumeGender = metadata?.gender,
                 personalRating = item.rating,
-                globalRating = perfume?.popularity
+                globalRating = metadata?.popularity
             )
-        }.sortedByDescending { it.personalRating } // Sort by rating: highest first, 0-rated at the end
+        }.sortedByDescending { it.personalRating }
+
+        val elapsed = System.currentTimeMillis() - startTime
+        AppLogger.debug("LibraryViewModel", "Enriched ${items.size} tried perfumes in ${elapsed}ms (local index)")
+
+        return result
     }
 
     /**
-     * Enrich wishlist items with family and global rating from perfume data
+     * Enrich wishlist items using LOCAL metadata index (like iOS)
+     * NO Firebase calls - instant lookup from memory cache
      */
-    private suspend fun enrichWishlistItems(items: List<WishlistItem>): List<EnrichedWishlistItem> {
+    private suspend fun enrichWishlistItemsFromIndex(items: List<WishlistItem>): List<EnrichedWishlistItem> {
         if (items.isEmpty()) return emptyList()
 
+        val startTime = System.currentTimeMillis()
         val perfumeIds = items.map { it.perfumeId }
-        val perfumes = perfumeRepository.getPerfumesByIds(perfumeIds)
-        val perfumeMap = perfumes.associateBy { it.id }
 
-        return items.map { item ->
-            val perfume = perfumeMap[item.perfumeId]
+        // Fast local lookup from metadata index (O(n) memory search, no network!)
+        val metadataMap = metadataIndexManager.getByIdsOrKeys(perfumeIds)
+
+        val result = items.map { item ->
+            val metadata = metadataMap[item.perfumeId]
             EnrichedWishlistItem(
                 perfumeId = item.perfumeId,
-                perfumeName = perfume?.name ?: item.perfumeName ?: item.perfumeId.replace("_", " "),
-                perfumeBrand = perfume?.brandName?.ifEmpty { perfume.brand } ?: item.perfumeBrand ?: "",
-                perfumeImageURL = perfume?.imageURL ?: item.perfumeImageURL,
-                family = perfume?.family,
-                globalRating = perfume?.popularity
+                perfumeName = metadata?.name ?: item.perfumeName ?: item.perfumeId.replace("_", " "),
+                perfumeBrand = metadata?.brand ?: item.perfumeBrand ?: "",
+                perfumeImageURL = metadata?.imageURL ?: item.perfumeImageURL,
+                family = metadata?.family,
+                globalRating = metadata?.popularity
             )
         }
+
+        val elapsed = System.currentTimeMillis() - startTime
+        AppLogger.debug("LibraryViewModel", "Enriched ${items.size} wishlist items in ${elapsed}ms (local index)")
+
+        return result
     }
 
     fun removeFromWishlist(perfumeId: String) {
@@ -142,7 +174,11 @@ class LibraryViewModel @Inject constructor(
 }
 
 data class LibraryUiState(
-    val isLoading: Boolean = false,
+    // Separate loading flags like iOS - distinguish "loading" from "empty after loaded"
+    val isLoadingTriedPerfumes: Boolean = true,
+    val isLoadingWishlist: Boolean = true,
+    val hasLoadedTriedPerfumes: Boolean = false,
+    val hasLoadedWishlist: Boolean = false,
     val wishlistItems: List<EnrichedWishlistItem> = emptyList(),
     val triedPerfumes: List<EnrichedTriedPerfume> = emptyList(),
     val error: String? = null

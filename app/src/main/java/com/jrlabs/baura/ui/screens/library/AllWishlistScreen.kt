@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ fun AllWishlistScreen(
     onNavigateToPerfumeDetail: (String) -> Unit,
     viewModel: LibraryViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
 
     // Local filter state
@@ -121,7 +123,21 @@ fun AllWishlistScreen(
                 },
                 actions = {
                     // Share button
-                    IconButton(onClick = { /* TODO: Share functionality */ }) {
+                    IconButton(onClick = {
+                        val shareText = buildString {
+                            appendLine("Mi Lista de Deseos:")
+                            appendLine()
+                            filteredItems.forEach { item ->
+                                val rating = item.globalRating?.let { String.format("%.1f", it) } ?: "-"
+                                appendLine("${item.perfumeName} - ${item.perfumeBrand} ($rating)")
+                            }
+                        }
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Compartir lista de deseos"))
+                    }) {
                         Icon(
                             imageVector = Icons.Default.Share,
                             contentDescription = "Compartir",
@@ -227,7 +243,7 @@ fun AllWishlistScreen(
             }
 
             // Wishlist items list
-            if (uiState.isLoading) {
+            if (uiState.isLoadingWishlist && !uiState.hasLoadedWishlist) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center

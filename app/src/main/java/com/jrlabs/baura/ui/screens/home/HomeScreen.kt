@@ -31,6 +31,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.jrlabs.baura.R
 import com.jrlabs.baura.data.model.Perfume
 import com.jrlabs.baura.data.model.UnifiedProfile
+import com.jrlabs.baura.data.model.enums.EraRange
+import com.jrlabs.baura.data.model.enums.Origin
+import com.jrlabs.baura.data.model.enums.PopularityRange
 import com.jrlabs.baura.ui.components.feedback.ShimmerBox
 import com.jrlabs.baura.ui.screens.perfume.AllPerfumesScreen
 import com.jrlabs.baura.ui.screens.perfume.PerfumeWithScore
@@ -38,6 +41,7 @@ import com.jrlabs.baura.ui.components.feedback.ShimmerCircle
 import com.jrlabs.baura.ui.components.feedback.ShimmerRowItem
 import com.jrlabs.baura.ui.components.feedback.ShimmerTextLine
 import com.jrlabs.baura.ui.theme.*
+import com.jrlabs.baura.utils.getLocalizedFamilyName
 import java.util.Calendar
 
 /**
@@ -63,7 +67,7 @@ fun HomeScreen(
 
     // Filter personal profiles only (exclude gift profiles) and sort by order
     val personalProfiles = uiState.profiles
-        .filter { it.profileType == "personal" }
+        .filter { it.profileType.equals("personal", ignoreCase = true) }
         .sortedBy { it.order }
 
     // Background extends edge-to-edge (behind status bar)
@@ -90,33 +94,44 @@ fun HomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
+            // Check if we have recommendations that need perfume data
+            val hasRecommendations = personalProfiles.any {
+                !it.recommendedPerfumes.isNullOrEmpty()
+            }
+            // Only show content when perfumesCache is ready (like iOS - wait for metadata)
+            val isPerfumeDataReady = !hasRecommendations || uiState.perfumesCache.isNotEmpty()
+
             when {
-                uiState.isLoading -> {
-                    // Estado 1: Loading - mostrar skeleton
+                // Show skeleton if: loading AND no profiles yet (never show empty before loaded)
+                (uiState.isLoading && personalProfiles.isEmpty()) ||
+                (!uiState.hasLoadedProfiles && personalProfiles.isEmpty()) ||
+                (personalProfiles.isNotEmpty() && hasRecommendations && !isPerfumeDataReady) -> {
+                    // Estado 1: Loading skeleton
                     HomeLoadingSkeleton()
                 }
-                uiState.error != null -> {
-                // Estado 2: Error
-                HomeErrorView(
-                    message = uiState.error ?: "",
-                    onRetry = { viewModel.refresh() }
-                )
-            }
-            personalProfiles.isEmpty() -> {
-                // Estado 3: Empty state - no hay perfiles
-                HomeEmptyState(
-                    onCreateProfile = onNavigateToTest
-                )
-            }
-            else -> {
-                // Estado 4: Loaded - mostrar perfiles
-                HomeLoadedContent(
-                    userName = uiState.userName?.takeIf { it.isNotBlank() } ?: "Usuario",
-                    profiles = personalProfiles,
-                    perfumesCache = uiState.perfumesCache,
-                    onNavigateToPerfumeDetail = onNavigateToPerfumeDetail
-                )
-            }
+                uiState.error != null && personalProfiles.isEmpty() -> {
+                    // Estado 2: Error
+                    HomeErrorView(
+                        message = uiState.error ?: "",
+                        onRetry = { viewModel.refresh() }
+                    )
+                }
+                uiState.hasLoadedProfiles && personalProfiles.isEmpty() -> {
+                    // Estado 3: Empty state - ONLY after loading finished and truly empty
+                    HomeEmptyState(
+                        onCreateProfile = onNavigateToTest
+                    )
+                }
+                else -> {
+                    // Estado 4: Loaded - mostrar perfiles (perfumesCache is ready)
+                    HomeLoadedContent(
+                        userName = uiState.userName?.takeIf { it.isNotBlank() } ?: "Usuario",
+                        profiles = personalProfiles,
+                        perfumesCache = uiState.perfumesCache,
+                        onNavigateToPerfumeDetail = onNavigateToPerfumeDetail,
+                        viewModel = viewModel
+                    )
+                }
             }
         } // Close content Box with statusBarsPadding
     } // Close background Box
@@ -163,7 +178,8 @@ private fun HomeLoadedContent(
     userName: String,
     profiles: List<UnifiedProfile>,
     perfumesCache: Map<String, Perfume>,
-    onNavigateToPerfumeDetail: (String) -> Unit
+    onNavigateToPerfumeDetail: (String) -> Unit,
+    viewModel: HomeViewModel
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
@@ -190,6 +206,7 @@ private fun HomeLoadedContent(
                     profile = profiles[page],
                     perfumesCache = perfumesCache,
                     onPerfumeClick = onNavigateToPerfumeDetail,
+                    viewModel = viewModel,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -223,6 +240,7 @@ private fun HomeLoadedContent(
                 profile = profiles.first(),
                 perfumesCache = perfumesCache,
                 onPerfumeClick = onNavigateToPerfumeDetail,
+                viewModel = viewModel,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -237,8 +255,8 @@ private fun HomeLoadedContent(
 private object ProfileCardLayout {
     val headerHeight = 160.dp      // Profile header with name (fixed for 2 lines)
     val sectionTitleHeight = 35.dp // "RECOMENDADOS" + padding
-    val perfumeItemHeight = 68.dp  // Each item (fixed height for consistent layout)
-    val separatorHeight = 17.dp    // Separator between items (divider + padding)
+    val perfumeItemHeight = 92.dp  // iOS: perfumeItemHeight = 92
+    val separatorHeight = 1.dp     // iOS: separatorHeight = 1 (just the divider)
     val viewAllButtonHeight = 60.dp // "Ver todos" button
     val topPadding = 8.dp          // Top padding
 }
@@ -274,8 +292,71 @@ private fun ProfileCardContent(
     profile: UnifiedProfile,
     perfumesCache: Map<String, Perfume>,
     onPerfumeClick: (String) -> Unit,
+    viewModel: HomeViewModel,
     modifier: Modifier = Modifier
 ) {
+    // State for showing all recommendations dialog
+    var showAllRecommendations by remember { mutableStateOf(false) }
+
+    // All recommendations dialog
+    if (showAllRecommendations) {
+        val allRecommendations = profile.recommendedPerfumes ?: emptyList()
+        val perfumesWithScores = allRecommendations.mapNotNull { rec ->
+            perfumesCache[rec.perfumeId]?.let { perfume ->
+                PerfumeWithScore(perfume, rec.matchPercentage)
+            }
+        }
+
+        // Convert profile's saved filters to enum sets
+        val savedFilters = profile.viewFilters
+        val initialOrigins = savedFilters?.selectedRegions
+            ?.mapNotNull { Origin.fromValue(it) }
+            ?.toSet() ?: emptySet()
+        val initialPopularityRanges = savedFilters?.selectedPopularityRanges
+            ?.mapNotNull { PopularityRange.fromValue(it) }
+            ?.toSet() ?: emptySet()
+        val initialEraRanges = savedFilters?.selectedEraRanges
+            ?.mapNotNull { EraRange.fromValue(it) }
+            ?.toSet() ?: emptySet()
+        val initialGroupByCollection = savedFilters?.groupByCollection ?: false
+
+        Dialog(
+            onDismissRequest = { showAllRecommendations = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            AllPerfumesScreen(
+                perfumesWithScores = perfumesWithScores,
+                dismissedIds = profile.dismissedPerfumeIds?.toSet() ?: emptySet(),
+                initialOrigins = initialOrigins,
+                initialPopularityRanges = initialPopularityRanges,
+                initialEraRanges = initialEraRanges,
+                initialGroupByCollection = initialGroupByCollection,
+                onDismiss = { showAllRecommendations = false },
+                onPerfumeClick = { perfume, _ ->
+                    showAllRecommendations = false
+                    onPerfumeClick(perfume.id)
+                },
+                onDismissPerfume = { /* Handled in onSaveChanges */ },
+                onSaveChanges = { dismissedIds ->
+                    profile.id?.let { profileId ->
+                        viewModel.updateDismissedPerfumes(profileId, dismissedIds)
+                    }
+                },
+                onFiltersChange = { origins, popularityRanges, eraRanges, groupByCollection ->
+                    profile.id?.let { profileId ->
+                        viewModel.updateViewFilters(
+                            profileId = profileId,
+                            selectedRegions = origins.map { it.value },
+                            selectedPopularityRanges = popularityRanges.map { it.value },
+                            selectedEraRanges = eraRanges.map { it.value },
+                            groupByCollection = groupByCollection
+                        )
+                    }
+                }
+            )
+        }
+    }
+
     BoxWithConstraints(modifier = modifier) {
         val density = LocalDensity.current
         val availableHeightPx = with(density) { maxHeight.toPx() }
@@ -314,10 +395,10 @@ private fun ProfileCardContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Family names with bullet separator (capitalized)
+            // Family names with bullet separator (localized)
             val familyNames = buildList {
-                if (profile.primaryFamily.isNotEmpty()) add(capitalizeFamilyName(profile.primaryFamily))
-                profile.subfamilies.take(2).forEach { add(capitalizeFamilyName(it)) }
+                if (profile.primaryFamily.isNotEmpty()) add(getLocalizedFamilyName(profile.primaryFamily))
+                profile.subfamilies.take(2).forEach { add(getLocalizedFamilyName(it)) }
             }
 
             if (familyNames.isNotEmpty()) {
@@ -398,7 +479,7 @@ private fun ProfileCardContent(
                 // "Ver todos" button (only if there are more perfumes than visible)
                 if (allRecommendations.size > visibleCount) {
                     TextButton(
-                        onClick = { /* Navigate to all perfumes */ },
+                        onClick = { showAllRecommendations = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -542,6 +623,7 @@ private fun RecommendedPerfumeRow(
 
 /**
  * Empty state when no profiles exist
+ * Equivalent to HomeEmptyStateView.swift
  */
 @Composable
 private fun HomeEmptyState(
@@ -554,20 +636,15 @@ private fun HomeEmptyState(
             .padding(top = 60.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Welcome image placeholder
-        Box(
+        // Welcome image (same as iOS home_empty)
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = R.drawable.home_empty),
+            contentDescription = null,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(180.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(AppColors.brandAccent.copy(alpha = 0.1f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "🌸",
-                fontSize = 60.sp
-            )
-        }
+                .height(180.dp),
+            contentScale = ContentScale.Fit
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -753,21 +830,3 @@ private fun HomeErrorView(
     }
 }
 
-/**
- * Capitalize family name for display
- * Maps family keys to Spanish display names
- */
-private fun capitalizeFamilyName(familyKey: String): String {
-    return when (familyKey.lowercase()) {
-        "aquatic", "acuaticos" -> "Acuáticos"
-        "citrus", "citricos" -> "Cítricos"
-        "floral", "florales" -> "Florales"
-        "fruity", "frutales" -> "Frutales"
-        "gourmand" -> "Gourmand"
-        "green", "verdes" -> "Verdes"
-        "oriental", "orientales" -> "Orientales"
-        "spicy", "especiados" -> "Especiados"
-        "woody", "amaderados" -> "Amaderados"
-        else -> familyKey.replaceFirstChar { it.uppercase() }
-    }
-}

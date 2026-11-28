@@ -18,6 +18,7 @@
     <string name="email">Correo electrónico</string>
     <string name="password">Contraseña</string>
     <string name="confirm_password">Confirmar contraseña</string>
+    <string name="name">Nombre</string>
     <string name="forgot_password">¿Olvidaste tu contraseña?</string>
     <string name="continue_with_google">Continuar con Google</string>
     <string name="continue_with_apple">Continuar con Apple</string>
@@ -60,6 +61,14 @@
     <string name="no_perfumes_in_wishlist">Aún no tienes perfumes en tu lista de deseos</string>
     <string name="no_tried_perfumes">Aún no tienes perfumes probados</string>
 
+    <!-- Suggest Missing Perfume -->
+    <string name="suggest_perfume_button">Sugerir perfume</string>
+    <string name="suggest_perfume_dialog_title">¿No encuentras un perfume?</string>
+    <string name="suggest_perfume_dialog_message">Si no encuentras un perfume en nuestro catálogo, puedes enviarnos un correo con tu sugerencia y lo añadiremos lo antes posible.</string>
+    <string name="suggest_perfume_send_email">Enviar correo</string>
+    <string name="suggest_perfume_email_subject">Sugerencia de perfume faltante</string>
+    <string name="suggest_perfume_email_body">Hola equipo de Baura,\n\nNo he encontrado el siguiente perfume en la aplicación y me gustaría sugerirlo:\n\n─────────────────────────────\nMARCA: [escribir marca aquí]\n\nNOMBRE DEL PERFUME: [escribir nombre aquí]\n\nAÑO DE LANZAMIENTO (opcional):\n\nENLACE WEB (opcional): [ej. enlace de Fragrantica]\n─────────────────────────────\n\nCOMENTARIOS ADICIONALES:\n[Añadir cualquier aclaración aquí]\n\n\n\nGracias por vuestro trabajo.</string>
+
     <!-- Explore -->
     <string name="explore">Explorar</string>
     <string name="filter">Filtrar</string>
@@ -96,55 +105,52 @@
     <string name="filter_male">Masculino</string>
     <string name="filter_female">Femenino</string>
     <string name="filter_unisex">Unisex</string>
-    <!-- Filter options - Family -->
-    <string name="filter_woody">Amaderado</string>
-    <string name="filter_oriental">Oriental</string>
-    <string name="filter_floral">Floral</string>
-    <string name="filter_fresh">Fresco</string>
-    <string name="filter_citrus">Cítrico</string>
-    <string name="filter_aromatic">Aromático</string>
-    <string name="filter_fougere">Fougère</string>
-    <string name="filter_chypre">Chipre</string>
-    <string name="filter_aquatic">Acuático</string>
-    <string name="filter_gourmand">Gourmand</string>
-    <!-- Filter options - Season -->
+    <!-- Filter options - Family (ACTUAL keys from Firebase: aquatic, citrus, floral, fruity, gourmand, green, oriental, spicy, woody) -->
+    <string name="filter_family_aquatic">Acuáticos</string>
+    <string name="filter_family_citrus">Cítricos</string>
+    <string name="filter_family_floral">Florales</string>
+    <string name="filter_family_fruity">Frutales</string>
+    <string name="filter_family_gourmand">Gourmand</string>
+    <string name="filter_family_green">Verdes</string>
+    <string name="filter_family_oriental">Orientales</string>
+    <string name="filter_family_spicy">Especiados</string>
+    <string name="filter_family_woody">Amaderados</string>
+    <!-- Filter options - Season (iOS: spring, summer, autumn, winter, all, none) -->
     <string name="filter_spring">Primavera</string>
     <string name="filter_summer">Verano</string>
-    <string name="filter_fall">Otoño</string>
+    <string name="filter_autumn">Otoño</string>
     <string name="filter_winter">Invierno</string>
-    <!-- Filter options - Projection -->
-    <string name="filter_intimate">Íntima</string>
-    <string name="filter_moderate">Moderada</string>
-    <string name="filter_notable">Notable</string>
-    <string name="filter_powerful">Potente</string>
-    <string name="filter_enormous">Enorme</string>
-    <!-- Filter options - Duration -->
-    <string name="filter_very_short">Muy corta</string>
-    <string name="filter_short">Corta</string>
+    <string name="filter_all_seasons">Todas</string>
+    <string name="filter_no_season">Ninguna</string>
+    <!-- Filter options - Presencia (iOS Presence: intimate, moderate, notable, powerful, overwhelming) -->
+    <string name="filter_presence">Presencia</string>
+    <string name="filter_presence_intimate">Íntima</string>
+    <string name="filter_presence_moderate">Moderada</string>
+    <string name="filter_presence_notable">Notable</string>
+    <string name="filter_presence_powerful">Potente</string>
+    <string name="filter_presence_overwhelming">Abrumadora</string>
+    <!-- Filter options - Duration (iOS: short, moderate, long, very_long) -->
+    <string name="filter_duration_short">Corta</string>
     <string name="filter_duration_moderate">Moderada</string>
-    <string name="filter_long_lasting">Duradera</string>
-    <string name="filter_eternal">Eterna</string>
-    <!-- Filter options - Price -->
-    <string name="filter_cheap">Económico</string>
-    <string name="filter_affordable">Accesible</string>
-    <string name="filter_mid_range">Gama Media</string>
-    <string name="filter_premium">Premium</string>
-    <string name="filter_luxury">Lujo</string>
-    <!-- Filter options - Origin -->
-    <string name="filter_france">Francia</string>
-    <string name="filter_italy">Italia</string>
-    <string name="filter_usa">Estados Unidos</string>
-    <string name="filter_spain">España</string>
-    <string name="filter_uk">Reino Unido</string>
-    <string name="filter_germany">Alemania</string>
-    <string name="filter_middle_east">Medio Oriente</string>
-    <string name="filter_other">Otro</string>
-    <!-- Filter options - Segment -->
-    <string name="filter_designer">Diseñador</string>
+    <string name="filter_duration_long">Larga</string>
+    <string name="filter_duration_very_long">Muy Larga</string>
+    <!-- Filter options - Price (iOS: €, €€, €€€, €€€€) -->
+    <string name="filter_price_1">€</string>
+    <string name="filter_price_2">€€</string>
+    <string name="filter_price_3">€€€</string>
+    <string name="filter_price_4">€€€€</string>
+    <!-- Filter options - Origin (iOS: european, american, arabian, asian) -->
+    <string name="filter_origin_european">Europeo</string>
+    <string name="filter_origin_american">Americano</string>
+    <string name="filter_origin_arabian">Oriental/Árabe</string>
+    <string name="filter_origin_asian">Asiático</string>
+    <!-- Filter options - Popularity slider (like iOS) -->
+    <string name="filter_popularity_selected">Popularidad seleccionada: %1$d - %2$d</string>
+    <!-- Filter options - Segment (iOS: mainstream, designer, niche, indie) -->
+    <string name="filter_mainstream">Mainstream</string>
+    <string name="filter_designer">Designer</string>
     <string name="filter_niche">Nicho</string>
     <string name="filter_indie">Indie</string>
-    <string name="filter_celebrity">Celebridad</string>
-    <string name="filter_classic">Clásico</string>
     <!-- Filter options - Popularity -->
     <string name="filter_very_popular">Muy popular</string>
     <string name="filter_popular">Popular</string>
@@ -267,4 +273,47 @@
     <string name="my_duration_label">Duración</string>
     <string name="my_impressions_label">Mis impresiones</string>
     <string name="edit_my_opinion">Editar mi opinión</string>
+    <string name="my_opinion_occasions">Ocasiones</string>
+    <string name="my_opinion_seasons">Estaciones</string>
+    <string name="my_opinion_recommended_for">Recomendado para</string>
+    <string name="my_opinion_all_seasons">all</string>
+
+    <!-- All Perfumes Screen -->
+    <string name="all_perfumes_title">Todos los Perfumes</string>
+    <string name="all_perfumes_count">%1$d de %2$d</string>
+    <string name="search_perfume_or_brand">Buscar perfume o marca</string>
+    <string name="clear">Limpiar</string>
+    <string name="remove">Eliminar</string>
+    <string name="filters">Filtros</string>
+    <string name="apply">Aplicar</string>
+    <string name="dismiss">Descartar</string>
+    <string name="undo">Deshacer</string>
+    <string name="restore">Restaurar</string>
+    <string name="dismissed_unsaved">%1$d nuevo(s) sin guardar</string>
+    <string name="dismissed_hidden">%1$d perfume(s) oculto(s)</string>
+    <string name="filter_region">Región</string>
+    <string name="filter_era">Época</string>
+    <string name="filter_grouping">Agrupación</string>
+    <string name="filter_group_by_collection">Agrupar por colección</string>
+    <string name="filter_group_by_collection_desc">Muestra solo el mejor perfume de cada colección</string>
+    <string name="filter_by_collection">Por colección</string>
+
+    <!-- Similar Composition -->
+    <string name="similar_composition_title">COMPOSICIÓN SIMILAR</string>
+    <string name="similar_composition_section">COMPOSICIÓN SIMILAR</string>
+    <string name="similar_composition_description">Descubre perfumes con notas y estructura olfativa similar</string>
+    <string name="similar_composition_button">Buscar Perfumes Similares</string>
+    <string name="similar_composition_loading">Analizando composición…</string>
+    <string name="similar_composition_no_results">No se encontraron perfumes similares</string>
+    <string name="similar_composition_no_results_filters">No hay resultados con estos filtros</string>
+    <string name="similar_composition_show_filters">Mostrar Filtros</string>
+    <string name="similar_composition_hide_filters">Ocultar Filtros</string>
+    <string name="similar_composition_exclude_brand">Excluir misma marca</string>
+    <string name="similar_composition_filter_price">Precio</string>
+    <string name="similar_composition_filter_origin">Origen</string>
+    <string name="similar_composition_filter_segment">Segmento</string>
+    <string name="similar_composition_filter_era">Era</string>
+    <string name="similar_composition_filter_gender">Género</string>
+    <string name="similar_composition_clear_filters">Limpiar filtros</string>
+    <string name="similar_composition_match_label">coincidencia</string>
 </resources>

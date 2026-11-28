@@ -33,8 +33,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.jrlabs.baura.R
 import com.jrlabs.baura.ui.theme.*
 
 /**
@@ -50,6 +52,51 @@ fun AddTriedPerfumeScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+
+    // State for suggestion email dialog
+    var showSuggestionDialog by remember { mutableStateOf(false) }
+
+    // Suggestion email dialog (like iOS)
+    if (showSuggestionDialog) {
+        AlertDialog(
+            onDismissRequest = { showSuggestionDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.suggest_perfume_dialog_title),
+                    fontFamily = FontFamily.Serif
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.suggest_perfume_dialog_message),
+                    color = AppColors.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSuggestionDialog = false
+                        sendSuggestionEmail(context)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.suggest_perfume_send_email),
+                        color = AppColors.brandAccent
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSuggestionDialog = false }) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        color = AppColors.textSecondary
+                    )
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -92,20 +139,10 @@ fun AddTriedPerfumeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        val intent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = Uri.parse("mailto:")
-                            putExtra(Intent.EXTRA_EMAIL, arrayOf("soporte@baura.app"))
-                            putExtra(Intent.EXTRA_SUBJECT, "Sugerencia de perfume")
-                            putExtra(Intent.EXTRA_TEXT, "Hola,\n\nMe gustaría sugerir añadir el siguiente perfume a la aplicación:\n\nNombre: \nMarca: \n\nGracias.")
-                        }
-                        if (intent.resolveActivity(context.packageManager) != null) {
-                            context.startActivity(intent)
-                        }
-                    }) {
+                    IconButton(onClick = { showSuggestionDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.Email,
-                            contentDescription = "Sugerir perfume",
+                            contentDescription = stringResource(R.string.suggest_perfume_button),
                             tint = AppColors.textPrimary
                         )
                     }
@@ -420,5 +457,26 @@ private fun PerfumeSearchResultRow(
                 tint = AppColors.textSecondary
             )
         }
+    }
+}
+
+/**
+ * Send suggestion email with template (like iOS)
+ */
+private fun sendSuggestionEmail(context: android.content.Context) {
+    val recipientEmail = "support@baura.app"
+    val subject = context.getString(R.string.suggest_perfume_email_subject)
+    val body = context.getString(R.string.suggest_perfume_email_body)
+
+    val intent = Intent(Intent.ACTION_SENDTO).apply {
+        data = Uri.parse("mailto:$recipientEmail")
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+    }
+
+    try {
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        // No email app available - could show a toast
     }
 }

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand Colors (matching iOS DesignTokens) -->
+    <color name="brand_primary">#000000</color>
+    <color name="brand_accent">#C4A77D</color>
+    <color name="brand_accent_light">#D4B78D</color>
+
+    <!-- Background Colors -->
+    <color name="background_primary">#FFFFFF</color>
+    <color name="background_secondary">#F8F8F8</color>
+    <color name="background_tertiary">#F0F0F0</color>
+    <color name="background_elevated">#FFFFFF</color>
+
+    <!-- Surface Colors -->
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_modal">#FFFFFF</color>
+    <color name="surface_overlay">#1A000000</color>
+
+    <!-- Text Colors -->
+    <color name="text_primary">#000000</color>
+    <color name="text_secondary">#666666</color>
+    <color name="text_tertiary">#999999</color>
+    <color name="text_disabled">#CCCCCC</color>
+    <color name="text_inverse">#FFFFFF</color>
+    <color name="text_on_accent">#FFFFFF</color>
+
+    <!-- Interactive Colors -->
+    <color name="interactive_primary">#000000</color>
+    <color name="interactive_secondary">#666666</color>
+    <color name="interactive_disabled">#CCCCCC</color>
+
+    <!-- Feedback Colors -->
+    <color name="feedback_success">#34C759</color>
+    <color name="feedback_error">#FF3B30</color>
+    <color name="feedback_warning">#FF9500</color>
+    <color name="feedback_info">#007AFF</color>
+
+    <!-- Border Colors -->
+    <color name="border_primary">#E5E5E5</color>
+    <color name="border_secondary">#F0F0F0</color>
+    <color name="border_focus">#C4A77D</color>
+
+    <!-- Gradient Colors (Champagne) -->
+    <color name="gradient_champagne_dark">#8B7355</color>
+    <color name="gradient_champagne">#C4A77D</color>
+    <color name="gradient_beige_warm">#E8DCC8</color>
+    <color name="gradient_white">#FFFFFF</color>
+
+    <!-- App Icon -->
+    <color name="ic_launcher_background">#F2EEE0</color>
+
+    <!-- Launch/Splash Screen -->
+    <color name="launch_screen_background">#F2EEE0</color>
+</resources>

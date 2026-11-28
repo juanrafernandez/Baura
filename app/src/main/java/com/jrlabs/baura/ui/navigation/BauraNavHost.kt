@@ -30,6 +30,7 @@ import com.jrlabs.baura.ui.screens.onboarding.OnboardingScreen
 import com.jrlabs.baura.ui.screens.perfume.PerfumeDetailScreen
 import com.jrlabs.baura.ui.screens.perfume.PerfumeDetailUiState
 import com.jrlabs.baura.ui.screens.perfume.PerfumeDetailViewModel
+import com.jrlabs.baura.ui.screens.perfume.SimilarCompositionScreen
 import com.jrlabs.baura.ui.screens.test.GiftProfileManagementScreen
 import com.jrlabs.baura.ui.screens.test.ProfileManagementScreen
 import com.jrlabs.baura.ui.screens.settings.CacheStatsScreen
@@ -65,6 +66,9 @@ sealed class Screen(val route: String) {
     data object AllTriedPerfumes : Screen("all_tried_perfumes")
     data object AllWishlist : Screen("all_wishlist")
     data object AddTriedPerfume : Screen("add_tried_perfume")
+    data object SimilarComposition : Screen("similar_composition/{perfumeId}") {
+        fun createRoute(perfumeId: String) = "similar_composition/$perfumeId"
+    }
 }
 
 /**
@@ -342,6 +346,9 @@ private fun MainAppNavigation(
                         onDismiss = { navController.popBackStack() },
                         onEditOpinion = { perfumeId ->
                             navController.navigate(Screen.PerfumeEvaluation.createRoute(perfumeId, isEditing = true))
+                        },
+                        onNavigateToSimilarComposition = { perfumeId ->
+                            navController.navigate(Screen.SimilarComposition.createRoute(perfumeId))
                         }
                     )
                 }
@@ -442,6 +449,21 @@ private fun MainAppNavigation(
                     navController.navigate(Screen.PerfumeEvaluation.createRoute(perfumeId, false)) {
                         popUpTo(Screen.AddTriedPerfume.route) { inclusive = true }
                     }
+                }
+            )
+        }
+
+        // Similar Composition
+        composable(
+            route = Screen.SimilarComposition.route,
+            arguments = listOf(
+                navArgument("perfumeId") { type = NavType.StringType }
+            )
+        ) {
+            SimilarCompositionScreen(
+                onDismiss = { navController.popBackStack() },
+                onNavigateToPerfumeDetail = { perfumeId ->
+                    navController.navigate(Screen.PerfumeDetail.createRoute(perfumeId))
                 }
             )
         }

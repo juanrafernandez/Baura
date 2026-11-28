@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Baura</string>
+
+    <!-- Tabs -->
+    <string name="tab_home">Inicio</string>
+    <string name="tab_test">Test</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_explore">Explorar</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <!-- Auth -->
+    <string name="login">Iniciar sesión</string>
+    <string name="register">Registrarse</string>
+    <string name="email">Correo electrónico</string>
+    <string name="password">Contraseña</string>
+    <string name="confirm_password">Confirmar contraseña</string>
+    <string name="forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="continue_with_google">Continuar con Google</string>
+    <string name="continue_with_apple">Continuar con Apple</string>
+    <string name="or">o</string>
+    <string name="dont_have_account">¿No tienes cuenta?</string>
+    <string name="already_have_account">¿Ya tienes cuenta?</string>
+    <string name="logout">Cerrar sesión</string>
+
+    <!-- Home -->
+    <string name="greeting_morning">Buenos días</string>
+    <string name="greeting_afternoon">Buenas tardes</string>
+    <string name="greeting_evening">Buenas noches</string>
+    <string name="your_profile">Tu Perfil</string>
+    <string name="wishlist">Lista de deseos</string>
+    <string name="tried_perfumes">Perfumes probados</string>
+    <string name="see_all">Ver todo</string>
+
+    <!-- Test -->
+    <string name="start_test">Comenzar Test</string>
+    <string name="continue_test">Continuar</string>
+    <string name="finish_test">Finalizar</string>
+    <string name="your_recommendations">Tus Recomendaciones</string>
+    <string name="save_profile">Guardar Perfil</string>
+
+    <!-- Library -->
+    <string name="add_perfume">Añadir Perfume</string>
+    <string name="search_perfumes">Buscar perfumes…</string>
+    <string name="no_perfumes_in_wishlist">Aún no tienes perfumes en tu lista de deseos</string>
+    <string name="no_tried_perfumes">Aún no tienes perfumes probados</string>
+
+    <!-- Explore -->
+    <string name="explore">Explorar</string>
+    <string name="filter">Filtrar</string>
+    <string name="clear_filters">Limpiar filtros</string>
+    <string name="apply_filters">Aplicar filtros</string>
+    <string name="no_results">No se encontraron resultados</string>
+
+    <!-- Settings -->
+    <string name="settings">Ajustes</string>
+    <string name="edit_profile">Editar Perfil</string>
+    <string name="cache_stats">Estadísticas de Caché</string>
+    <string name="clear_cache">Limpiar Caché</string>
+    <string name="delete_account">Eliminar Cuenta</string>
+    <string name="version">Versión</string>
+
+    <!-- General -->
+    <string name="loading">Cargando…</string>
+    <string name="error">Error</string>
+    <string name="retry">Reintentar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="confirm">Confirmar</string>
+    <string name="save">Guardar</string>
+    <string name="delete">Eliminar</string>
+    <string name="share">Compartir</string>
+    <string name="close">Cerrar</string>
+    <string name="next">Siguiente</string>
+    <string name="back">Atrás</string>
+    <string name="skip">Omitir</string>
+
+    <!-- Perfume Details -->
+    <string name="top_notes">Notas de Salida</string>
+    <string name="heart_notes">Notas de Corazón</string>
+    <string name="base_notes">Notas de Fondo</string>
+    <string name="family">Familia</string>
+    <string name="brand">Marca</string>
+    <string name="duration">Duración</string>
+    <string name="presence">Presencia</string>
+    <string name="season">Temporada</string>
+    <string name="occasion">Ocasión</string>
+    <string name="personality">Personalidad</string>
+    <string name="price">Precio</string>
+    <string name="add_to_wishlist">Añadir a la lista de deseos</string>
+    <string name="remove_from_wishlist">Quitar de la lista de deseos</string>
+    <string name="mark_as_tried">Marcar como probado</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">Bienvenido a Baura</string>
+    <string name="onboarding_welcome_subtitle">Descubre tu fragancia perfecta</string>
+    <string name="get_started">Comenzar</string>
+    <string name="create_my_profile">Crear mi Perfil</string>
+    <string name="onboarding_essence_title">La esencia que te define</string>
+    <string name="onboarding_essence_description">En el antiguo Egipto, el Ba era la esencia única de cada persona. Tu fragancia es tu aura moderna: la huella invisible que dejas en el tiempo y en la memoria de quienes te rodean.</string>
+    <string name="onboarding_pyramid_title">La Pirámide Olfativa</string>
+    <string name="onboarding_pyramid_description">Cada perfume cuenta una historia en tres actos. Las notas de salida te seducen, el corazón te enamora, y el fondo te acompaña todo el día.</string>
+    <string name="onboarding_families_title">Familias Olfativas</string>
+    <string name="onboarding_families_description">Cada familia cuenta una historia diferente.</string>
+    <string name="onboarding_discover_yours">Descubre cuál es la tuya</string>
+    <string name="top_notes_duration">Primeras notas · 15–30 min</string>
+    <string name="heart_notes_duration">Carácter principal · 2–4 horas</string>
+    <string name="base_notes_duration">Base duradera · 6–24 horas</string>
+
+    <!-- Families -->
+    <string name="family_citrus">Cítricos</string>
+    <string name="family_floral">Florales</string>
+    <string name="family_fruity">Frutales</string>
+    <string name="family_woody">Amaderados</string>
+    <string name="family_oriental">Orientales</string>
+    <string name="family_spicy">Especiados</string>
+    <string name="family_aquatic">Acuáticos</string>
+    <string name="family_green">Verdes</string>
+    <string name="family_gourmand">Gourmand</string>
+</resources>

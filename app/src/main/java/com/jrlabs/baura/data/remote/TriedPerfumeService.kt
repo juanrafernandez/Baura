@@ -3,6 +3,7 @@ package com.jrlabs.baura.data.remote
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.jrlabs.baura.data.model.TriedPerfume
 import com.jrlabs.baura.utils.AppLogger
@@ -27,6 +28,7 @@ class TriedPerfumeService @Inject constructor(
 
     /**
      * Get tried perfumes as Flow
+     * Uses MetadataChanges.INCLUDE to get cached data first
      */
     fun getTriedPerfumesFlow(): Flow<List<TriedPerfume>> = callbackFlow {
         val userId = currentUserId
@@ -40,7 +42,7 @@ class TriedPerfumeService @Inject constructor(
             .document(userId)
             .collection(COLLECTION_TRIED)
             .orderBy("triedAt", Query.Direction.DESCENDING)
-            .addSnapshotListener { snapshot, error ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
                     AppLogger.error("TriedPerfumeService", "Error listening to tried perfumes", error)
                     return@addSnapshotListener

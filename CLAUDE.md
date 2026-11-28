@@ -1,5 +1,15 @@
 # Baura - Android App
 
+## Para un agente que retoma el proyecto
+
+1. **Hoja de ruta:** `docs/IOS_PARITY.md`. Ahí está todo lo que cambió en iOS y en Firebase desde febrero de 2026, por prioridad. Empieza por P0.
+2. **La referencia es la app de iOS:** `~/Documents/GitHub/MyFragance`. Su `CLAUDE.md` tiene el modelo de datos, los valores válidos del catálogo y las reglas del proyecto. Las reglas de Firestore están en `MyFragance/firestore.rules`.
+3. **Prueba tú mismo:** compila, pasa los tests, instala en el emulador `Pixel_7` y lee el logcat. No pidas al usuario que pruebe a mano lo que puedes comprobar tú. Las cuentas de prueba y los comandos están al final de `docs/IOS_PARITY.md`.
+4. **Una rama y una PR pequeña por cambio.** No hagas merge sin que el usuario lo pida.
+5. **Este repo es público.** Nunca commitees `Secrets.kt`, `google-services.json`, el keystore ni contraseñas.
+6. **No inventes datos:** si un valor no se conoce, se deja vacío y se muestra "No especificado".
+7. **Logs:** usa `AppLogger`, nunca `println` ni `Log` directo.
+
 ## Overview
 
 Baura es la versión Android de la aplicación de descubrimiento de perfumes. Es un clon de la app iOS MyFragance (PerfBeta), implementado en Kotlin nativo con Jetpack Compose.
@@ -80,8 +90,9 @@ firestore/
 │   │   ├── profiles/       # User's olfactory profiles
 │   │   ├── wishlist/       # Wishlist items
 │   │   └── tried_perfumes/ # Tried perfumes
-├── questions_es/           # Spanish questions
-├── questions_en/           # English questions
+├── deleted_perfumes/       # Perfumes borrados (para la sincronización incremental)
+├── community_similarities/ # Votos de similitud entre perfumes
+├── questions/              # Preguntas del test (iOS usa una sola colección con _metadata)
 ├── brands/
 ├── families/
 └── notes/
@@ -96,7 +107,8 @@ firestore/
 
 ## Important Notes
 
-- Cache version: v11 (must match iOS for compatibility)
+- Cache version: v12 (local version, independent from iOS - used to force re-download on data format changes). iOS va por la v16 y sincroniza con cursores y `deleted_perfumes`: ver P0.1 en `docs/IOS_PARITY.md`
+- Las imágenes se sirven desde `https://storage.googleapis.com/perfbeta-images/`; Cloudinary ya no se usa (ver P0.2)
 - Supports Spanish (es) and English (en) localization
 - Uses same algorithm as iOS for recommendations
 - Shares Firestore data with iOS app
@@ -116,6 +128,9 @@ firestore/
 ## Commands
 
 ```bash
+# JDK de Android Studio (el sistema no tiene Java)
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+
 # Build debug APK
 ./gradlew assembleDebug
 

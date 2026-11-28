@@ -7,8 +7,9 @@
     </style>
 
     <style name="Theme.Baura.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#F2EEE0</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/logo</item>
+        <item name="windowSplashScreenBackground">@color/launch_screen_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/launch_screen_background</item>
         <item name="postSplashScreenTheme">@style/Theme.Baura</item>
     </style>
 </resources>
