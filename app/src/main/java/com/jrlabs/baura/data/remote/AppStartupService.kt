@@ -8,319 +8,170 @@ import com.jrlabs.baura.data.model.StartupPhase
 import com.jrlabs.baura.data.model.StartupProgress
 import com.jrlabs.baura.data.model.StartupStrategy
 import com.jrlabs.baura.utils.AppLogger
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
+import kotlinx.coroutines.launch
 
 /**
- * AppStartupService - Centralized service coordinating the app startup process
- * Equivalent to AppStartupService.swift in iOS
+ * AppStartupService - port de AppStartupService.swift
  *
- * Single Responsibility: Only handles startup logic, not UI
- *
- * Features:
- * - Determine startup strategy based on cache state
- * - Execute data loading according to strategy
- * - Background sync for users with cache
- * - Clear user cache on logout
+ * Coordina la carga del catálogo al arrancar, una vez por sesión y solo después del login
+ * (antes del login Firestore rechaza las consultas):
+ * - Índice al día en disco: se carga de disco y se traen los cambios en segundo plano (único sync del arranque).
+ * - Sin índice o de una versión anterior: se descarga entero con pantalla de carga ([isDownloadingCatalog]).
+ * - Al cerrar sesión solo se borran los datos del usuario; el catálogo se conserva.
  */
-@Singleton
-class AppStartupService @Inject constructor(
+class AppStartupService(
     private val cacheManager: CacheManager,
-    private val metadataIndexManager: MetadataIndexManager
+    private val metadataIndexManager: MetadataIndexManager,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     companion object {
         private const val TAG = "AppStartupService"
-        private const val BACKGROUND_SYNC_THRESHOLD_SECONDS = 300L // 5 minutes
     }
 
-    // Cache keys (centralized)
-    private object CacheKeys {
-        fun user(userId: String) = "user-$userId"
-        fun triedPerfumes(userId: String) = "tried_perfumes-$userId"
-        fun wishlist(userId: String) = "wishlist-$userId"
-        const val METADATA_INDEX = "perfume_metadata_index"
-        const val FAMILIES = "families_cache"
-        const val BRANDS = "brands_cache"
-    }
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
-    // Published state
     private val _currentStrategy = MutableStateFlow<StartupStrategy?>(null)
     val currentStrategy: StateFlow<StartupStrategy?> = _currentStrategy.asStateFlow()
 
     private val _progress = MutableStateFlow(StartupProgress.initial)
     val progress: StateFlow<StartupProgress> = _progress.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    /** true mientras se descarga el catálogo entero: la app muestra la pantalla de carga */
+    private val _isDownloadingCatalog = MutableStateFlow(false)
+    val isDownloadingCatalog: StateFlow<Boolean> = _isDownloadingCatalog.asStateFlow()
 
     private val _error = MutableStateFlow<StartupError?>(null)
     val error: StateFlow<StartupError?> = _error.asStateFlow()
 
+    // Usuario para el que ya se lanzó el arranque en esta sesión (hasInitiatedStartup en iOS)
+    private var startedForUser: String? = null
+    private var startupJob: Job? = null
+
     /**
-     * Determine startup strategy based on cache availability
+     * Llamar cuando hay un usuario con sesión iniciada. Solo arranca una vez por sesión y usuario.
      */
-    suspend fun determineStrategy(userId: String): StartupStrategy = withContext(Dispatchers.IO) {
-        AppLogger.info(TAG, "Determining strategy for user: $userId")
+    @Synchronized
+    fun onUserAuthenticated(userId: String): Job? {
+        if (startedForUser == userId) {
+            AppLogger.debug(TAG, "Startup already initiated, skipping")
+            return null
+        }
+        startedForUser = userId
+        return scope.launch {
+            try {
+                startApp(userId) { _progress.value = it }
+            } catch (e: Exception) {
+                AppLogger.error(TAG, "Startup failed", e)
+            }
+        }.also { startupJob = it }
+    }
 
+    /** Analiza el estado de la caché y decide la estrategia de inicio */
+    suspend fun determineStrategy(userId: String): StartupStrategy {
         val availability = checkCacheAvailability(userId)
-
-        AppLogger.debug(TAG, "Cache availability:")
-        AppLogger.debug(TAG, "   - User data: ${availability.hasUserData}")
-        AppLogger.debug(TAG, "   - Metadata index: ${availability.hasMetadataIndex}")
-        AppLogger.debug(TAG, "   - Tried perfumes: ${availability.hasTriedPerfumes}")
-        AppLogger.debug(TAG, "   - Wishlist: ${availability.hasWishlist}")
+        AppLogger.debug(TAG, "Cache availability: user=${availability.hasUserData}, metadata=${availability.hasMetadataIndex}")
 
         val strategy = when {
             availability.isEmpty -> StartupStrategy.FreshInstall
             availability.isComplete -> StartupStrategy.FullCache
             else -> StartupStrategy.PartialCache(availability)
         }
-
         AppLogger.info(TAG, "Strategy determined: $strategy")
         _currentStrategy.value = strategy
-        strategy
+        return strategy
     }
 
-    /**
-     * Execute startup according to determined strategy
-     */
-    suspend fun executeStartup(
-        userId: String,
-        strategy: StartupStrategy,
-        onProgress: (StartupProgress) -> Unit
-    ) {
-        _isLoading.value = true
-        _error.value = null
-
-        try {
-            when (strategy) {
-                is StartupStrategy.FreshInstall -> {
-                    executeFreshInstall(userId, onProgress)
-                }
-                is StartupStrategy.FullCache -> {
-                    executeFullCacheLoad(userId, onProgress)
-                }
-                is StartupStrategy.PartialCache -> {
-                    executePartialCacheLoad(userId, strategy.available, onProgress)
-                }
-                is StartupStrategy.Error -> {
-                    _error.value = strategy.error
-                    throw strategy.error
-                }
-            }
-            onProgress(StartupProgress.complete)
-        } finally {
-            _isLoading.value = false
-        }
-    }
-
-    /**
-     * Fresh install flow: Download everything from Firestore
-     */
-    private suspend fun executeFreshInstall(
-        userId: String,
-        onProgress: (StartupProgress) -> Unit
-    ) = withContext(Dispatchers.IO) {
-        AppLogger.info(TAG, "Executing FRESH INSTALL flow")
-
-        // Phase 1: Load metadata index (critical for HomeTab)
-        onProgress(StartupProgress(
-            phase = StartupPhase.LoadingMetadata,
-            progress = 0.1f,
-            message = "Descargando catálogo de perfumes..."
-        ))
-
-        try {
-            metadataIndexManager.getAllMetadata()
-        } catch (e: Exception) {
-            AppLogger.error(TAG, "Failed to load metadata", e)
-            throw StartupError.FirestoreError("Error cargando catálogo: ${e.message}")
-        }
-
-        onProgress(StartupProgress(
-            phase = StartupPhase.LoadingMetadata,
-            progress = 0.4f,
-            message = "Catálogo descargado"
-        ))
-
-        // Phase 2: Mark that user has cache (for next starts)
-        cacheManager.saveLastSyncTimestamp()
-
-        onProgress(StartupProgress(
-            phase = StartupPhase.LoadingUserData,
-            progress = 0.6f,
-            message = "Preparando tu perfil..."
-        ))
-
-        // Phase 3: Secondary data will load in background later
-        onProgress(StartupProgress(
-            phase = StartupPhase.Complete,
-            progress = 1f,
-            message = "¡Listo!"
-        ))
-
-        AppLogger.info(TAG, "Fresh install complete")
-    }
-
-    /**
-     * Full cache flow: Load from disk (instant)
-     */
-    private suspend fun executeFullCacheLoad(
-        userId: String,
-        onProgress: (StartupProgress) -> Unit
-    ) = withContext(Dispatchers.IO) {
-        AppLogger.info(TAG, "Executing FULL CACHE flow (instant)")
-
-        onProgress(StartupProgress(
-            phase = StartupPhase.LoadingMetadata,
-            progress = 0.3f,
-            message = "Cargando datos..."
-        ))
-
-        // Load metadata from cache (instant)
-        try {
-            metadataIndexManager.getAllMetadata()
-        } catch (e: Exception) {
-            AppLogger.warning(TAG, "Metadata cache miss, downloading...")
-        }
-
-        onProgress(StartupProgress(
-            phase = StartupPhase.Complete,
-            progress = 1f,
-            message = "¡Listo!"
-        ))
-
-        // Schedule background sync
-        syncInBackground(userId)
-
-        AppLogger.info(TAG, "Full cache load complete")
-    }
-
-    /**
-     * Partial cache flow: Load available and download missing
-     */
-    private suspend fun executePartialCacheLoad(
-        userId: String,
-        availability: CacheAvailability,
-        onProgress: (StartupProgress) -> Unit
-    ) = withContext(Dispatchers.IO) {
-        AppLogger.info(TAG, "Executing PARTIAL CACHE flow")
-        AppLogger.debug(TAG, "   - Missing user data: ${!availability.hasUserData}")
-        AppLogger.debug(TAG, "   - Missing metadata: ${!availability.hasMetadataIndex}")
-
-        // Load metadata (from cache or Firestore)
-        onProgress(StartupProgress(
-            phase = StartupPhase.LoadingMetadata,
-            progress = 0f,
-            message = if (availability.hasMetadataIndex) "Cargando catálogo..." else "Descargando catálogo..."
-        ))
-
-        try {
-            metadataIndexManager.getAllMetadata()
-        } catch (e: Exception) {
-            AppLogger.error(TAG, "Failed to load metadata", e)
-        }
-
-        // If missing user data, mark for creation
-        if (!availability.hasUserData) {
-            cacheManager.saveLastSyncTimestamp()
-        }
-
-        onProgress(StartupProgress(
-            phase = StartupPhase.Complete,
-            progress = 1f,
-            message = "¡Listo!"
-        ))
-
-        AppLogger.info(TAG, "Partial cache load complete")
-    }
-
-    /**
-     * Background sync without blocking UI
-     */
-    suspend fun syncInBackground(userId: String) = withContext(Dispatchers.IO) {
-        val shouldSync = shouldPerformBackgroundSync(userId)
-
-        if (!shouldSync) {
-            AppLogger.debug(TAG, "Background sync skipped (recent sync exists)")
-            return@withContext
-        }
-
-        AppLogger.info(TAG, "Starting background sync for user: $userId")
-
-        // Sync metadata incremental
-        try {
-            metadataIndexManager.syncIfNeeded()
-            AppLogger.info(TAG, "Metadata sync complete")
-        } catch (e: Exception) {
-            AppLogger.warning(TAG, "Metadata sync failed: ${e.message}")
-        }
-
-        // Update sync timestamp
-        cacheManager.saveLastSyncTimestamp()
-    }
-
-    /**
-     * Clear user cache (for logout)
-     */
-    suspend fun clearUserCache(userId: String) = withContext(Dispatchers.IO) {
-        AppLogger.info(TAG, "Clearing cache for user: $userId")
-
-        cacheManager.delete(CacheKeys.user(userId))
-        cacheManager.delete(CacheKeys.triedPerfumes(userId))
-        cacheManager.delete(CacheKeys.wishlist(userId))
-
-        _currentStrategy.value = null
-        _progress.value = StartupProgress.initial
-
-        AppLogger.info(TAG, "User cache cleared")
-    }
-
-    /**
-     * Convenience method: Determine strategy and execute in one step
-     */
-    suspend fun startApp(
-        userId: String,
-        onProgress: (StartupProgress) -> Unit
-    ): StartupStrategy {
+    /** Determina la estrategia y la ejecuta */
+    suspend fun startApp(userId: String, onProgress: (StartupProgress) -> Unit = {}): StartupStrategy {
         val strategy = determineStrategy(userId)
         executeStartup(userId, strategy, onProgress)
         return strategy
     }
 
-    // Private helpers
+    suspend fun executeStartup(
+        userId: String,
+        strategy: StartupStrategy,
+        onProgress: (StartupProgress) -> Unit
+    ) {
+        _error.value = null
+        if (strategy is StartupStrategy.Error) {
+            _error.value = strategy.error
+            throw strategy.error
+        }
 
-    private suspend fun checkCacheAvailability(userId: String): CacheAvailability {
-        val hasUser = cacheManager.getLastSyncTimestamp() != null
-        val hasMetadata = cacheManager.getLastSyncTimestamp() != null
-
-        // For tried perfumes and wishlist, check if data exists
-        // In a full implementation, you'd check specific cache keys
-        val hasTried = hasUser // Simplified: assume tied to user
-        val hasWishlist = hasUser // Simplified: assume tied to user
-        val hasFamilies = hasMetadata
-        val hasBrands = hasMetadata
-
-        return CacheAvailability(
-            hasUserData = hasUser,
-            hasMetadataIndex = hasMetadata,
-            hasTriedPerfumes = hasTried,
-            hasWishlist = hasWishlist,
-            hasFamilies = hasFamilies,
-            hasBrands = hasBrands
-        )
+        if (strategy.canShowMainTabImmediately) {
+            // Catálogo al día en disco: se carga sin esperar a la red y los cambios llegan en segundo plano
+            onProgress(StartupProgress(StartupPhase.LoadingMetadata, 0.3f, "Cargando datos..."))
+            metadataIndexManager.getAllMetadata()
+            onProgress(StartupProgress.complete)
+            syncInBackground(userId)
+        } else {
+            // Sin catálogo al día no se entra: se descarga entero (y ya queda al día, sin sync)
+            onProgress(StartupProgress(StartupPhase.LoadingMetadata, 0.1f, "Descargando catálogo de perfumes..."))
+            _isDownloadingCatalog.value = true
+            try {
+                metadataIndexManager.getMetadataIndex()
+            } catch (e: Exception) {
+                AppLogger.error(TAG, "Failed to load metadata", e)
+                val error = StartupError.FirestoreError("Error cargando catálogo: ${e.message}")
+                _error.value = error
+                throw error
+            } finally {
+                _isDownloadingCatalog.value = false
+            }
+            onProgress(StartupProgress.complete)
+        }
+        AppLogger.info(TAG, "Startup complete for strategy $strategy")
     }
 
-    private suspend fun shouldPerformBackgroundSync(userId: String): Boolean {
-        val lastSync = cacheManager.getLastSyncTimestamp() ?: return true
-        val now = System.currentTimeMillis()
-        val timeSinceLastSync = now - lastSync
-        return timeSinceLastSync > TimeUnit.SECONDS.toMillis(BACKGROUND_SYNC_THRESHOLD_SECONDS)
+    /**
+     * Trae los cambios del catálogo. Es el único sync del arranque: cargar de disco ya no sincroniza.
+     */
+    suspend fun syncInBackground(userId: String) {
+        AppLogger.info(TAG, "Starting background sync for user: $userId")
+        try {
+            val changed = metadataIndexManager.syncIncrementalChanges()
+            AppLogger.info(TAG, "Metadata sync complete (${changed.size} changed)")
+        } catch (e: Exception) {
+            AppLogger.warning(TAG, "Metadata sync failed: ${e.message}")
+        }
+    }
+
+    /** Limpia los datos del usuario al cerrar sesión. El catálogo se conserva. */
+    suspend fun clearUserCache(userId: String) {
+        AppLogger.info(TAG, "Clearing cache for user: $userId")
+        synchronized(this) {
+            startedForUser = null
+            startupJob?.cancel()
+            startupJob = null
+        }
+        cacheManager.clearUserData()
+        _currentStrategy.value = null
+        _progress.value = StartupProgress.initial
+        _isDownloadingCatalog.value = false
+    }
+
+    private suspend fun checkCacheAvailability(userId: String): CacheAvailability {
+        // Un índice de una versión anterior no cuenta: getMetadataIndex() lo descarga entero otra vez
+        val hasMetadataIndex = cacheManager.getLastSyncTimestamp() != null &&
+            metadataIndexManager.hasCurrentIndex() &&
+            metadataIndexManager.hasCachedIndex()
+        val hasUser = cacheManager.exists("${CacheManager.KEY_USER_PROFILES}_$userId")
+        return CacheAvailability(
+            hasUserData = hasUser,
+            hasMetadataIndex = hasMetadataIndex,
+            hasTriedPerfumes = false,
+            hasWishlist = false,
+            hasFamilies = hasMetadataIndex,
+            hasBrands = hasMetadataIndex
+        )
     }
 }

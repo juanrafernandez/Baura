@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.jrlabs.baura.data.local.CacheManager
+import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.remote.AuthService
 import com.jrlabs.baura.data.remote.ProfileService
 import com.jrlabs.baura.data.remote.TriedPerfumeService
@@ -39,6 +40,7 @@ class SettingsViewModel @Inject constructor(
     private val authService: AuthService,
     private val userService: UserService,
     private val cacheManager: CacheManager,
+    private val metadataIndexManager: MetadataIndexManager,
     private val triedPerfumeService: TriedPerfumeService,
     private val wishlistService: WishlistService,
     private val profileService: ProfileService
@@ -156,6 +158,7 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(isClearingCache = true) }
             try {
                 cacheManager.clearCache()
+                metadataIndexManager.clearMemory()
                 val size = cacheManager.getFormattedCacheSize()
                 _uiState.update { it.copy(cacheSize = size, isClearingCache = false) }
             } catch (e: Exception) {

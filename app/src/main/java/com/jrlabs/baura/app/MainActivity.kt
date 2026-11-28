@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.jrlabs.baura.data.local.MetadataIndexManager
+import com.jrlabs.baura.data.remote.AppStartupService
 import com.jrlabs.baura.ui.navigation.BauraNavHost
 import com.jrlabs.baura.ui.navigation.DeepLinkHandler
 import com.jrlabs.baura.ui.navigation.hasDeepLink
@@ -37,6 +38,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var metadataIndexManager: MetadataIndexManager
+
+    @Inject
+    lateinit var appStartupService: AppStartupService
 
     @Inject
     lateinit var deepLinkHandler: DeepLinkHandler
@@ -74,6 +78,7 @@ class MainActivity : ComponentActivity() {
                     BauraNavHost(
                         launchCoordinator = launchCoordinator,
                         metadataIndexManager = metadataIndexManager,
+                        appStartupService = appStartupService,
                         pendingDeepLink = pendingDeepLink,
                         onDeepLinkHandled = { pendingDeepLink = null }
                     )

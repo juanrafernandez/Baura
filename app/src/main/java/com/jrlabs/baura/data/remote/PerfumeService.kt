@@ -162,10 +162,13 @@ class PerfumeService @Inject constructor(
     }
 
     /**
-     * Sync cache if needed
+     * Trae los cambios del catálogo (true si hubo alguno)
      */
-    suspend fun syncCacheIfNeeded(): Boolean {
-        return metadataIndexManager.syncIfNeeded()
+    suspend fun syncCacheIfNeeded(): Boolean = try {
+        metadataIndexManager.syncIncrementalChanges().isNotEmpty()
+    } catch (e: Exception) {
+        AppLogger.Perfume.error("Catalog sync failed", e)
+        false
     }
 
     companion object {

@@ -1,88 +1,111 @@
 package com.jrlabs.baura.data.local
 
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
+import com.jrlabs.baura.data.local.catalog.CatalogLocalStore
+import com.jrlabs.baura.data.local.catalog.CatalogRemoteSource
+import com.jrlabs.baura.data.local.catalog.RemotePerfume
+import com.jrlabs.baura.data.local.catalog.SyncCursor
 import com.jrlabs.baura.data.model.PerfumeMetadata
 import com.jrlabs.baura.utils.AppLogger
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
+import java.io.IOException
 
 /**
- * MetadataIndexManager - Equivalent to MetadataIndexManager.swift (Actor)
- * Manages a lightweight index of perfume metadata for efficient searching and filtering.
- * Implements incremental sync to minimize data transfer.
+ * MetadataIndexManager - port de MetadataIndexManager.swift (Actor)
+ *
+ * Índice ligero del catálogo con caché permanente + sync incremental:
+ * - Si el índice guardado es de una versión anterior a [CURRENT_INDEX_VERSION], se descarga entero.
+ * - Cargar de disco NO sincroniza: los cambios los trae [syncIncrementalChanges], que AppStartupService
+ *   llama una vez por sesión y solo tras el login (antes del login Firestore rechaza las consultas).
+ * - El sync parte de cursores con la hora del servidor (el `updatedAt` / `deletedAt` más reciente recibido),
+ *   no del reloj del móvil, y quita los perfumes borrados (colección `deleted_perfumes`).
+ * - Los cursores se guardan DESPUÉS de guardar la caché en disco.
  */
-@Singleton
-class MetadataIndexManager @Inject constructor(
-    private val cacheManager: CacheManager,
-    private val firestore: FirebaseFirestore
+class MetadataIndexManager(
+    private val store: CatalogLocalStore,
+    private val remote: CatalogRemoteSource,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = System::currentTimeMillis
 ) {
     private val mutex = Mutex()
+    private val syncLock = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     // In-memory cache for fast access
+    @Volatile
     private var memoryCache: List<PerfumeMetadata>? = null
-    private var lastSyncTime: Long = 0
+
+    // La versión guardada solo cambia al descargar: no hace falta leerla de DataStore en cada llamada
+    @Volatile
+    private var versionVerified = false
+
+    // Splash, pantallas y AppStartupService piden el índice casi a la vez: un solo sync en curso
+    private var runningSync: Deferred<Set<String>>? = null
 
     // MARK: - Public Interface
 
+    /** true si el índice guardado es de la versión actual (si no, [getMetadataIndex] lo descarga entero) */
+    suspend fun hasCurrentIndex(): Boolean = store.getIndexVersion() >= CURRENT_INDEX_VERSION
+
+    /** true si hay índice en memoria o en disco (no lee Firestore) */
+    suspend fun hasCachedIndex(): Boolean =
+        memoryCache?.isNotEmpty() == true || store.loadIndex()?.isNotEmpty() == true
+
     /**
-     * Get all perfume metadata from cache
-     * Returns cached data if available, otherwise syncs from Firestore
+     * Índice completo (memoria → disco → Firestore). Lanza excepción si hay que descargarlo y falla.
      * Equivalent to getMetadataIndex() in iOS
      */
-    suspend fun getAllMetadata(): List<PerfumeMetadata> {
-        return mutex.withLock {
-            // 0. PRIMERO verificar versión del cache (antes de cualquier cache)
-            val savedVersion = cacheManager.getCacheVersion()
-            if (savedVersion != CacheManager.CURRENT_CACHE_VERSION) {
-                AppLogger.info("MetadataIndexManager", "Cache version outdated ($savedVersion -> ${CacheManager.CURRENT_CACHE_VERSION}) - forcing full download...")
-                memoryCache = null
-                val metadata = performFullSync()
-                memoryCache = metadata
-                return@withLock metadata
-            }
-
-            // 1. Return memory cache if available (muy rápido)
-            memoryCache?.let {
-                AppLogger.debug("MetadataIndexManager", "Returned from MEMORY cache (${it.size} perfumes)")
-                return@withLock it
-            }
-
-            // 2. Try to load from disk cache
-            val diskCache = cacheManager.load<List<PerfumeMetadata>>(CacheManager.KEY_PERFUME_METADATA)
-            if (diskCache != null && diskCache.isNotEmpty()) {
-                AppLogger.info("MetadataIndexManager", "Loaded ${diskCache.size} from permanent cache")
-                memoryCache = diskCache
-
-                // Auto-sync en background (no bloqueante) - igual que iOS
-                // Solo sincroniza si han pasado más de 24 horas
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        syncIfNeeded()
-                    } catch (e: Exception) {
-                        AppLogger.warning("MetadataIndexManager", "Background sync failed: ${e.message}")
-                    }
-                }
-
-                return@withLock diskCache
-            }
-
-            // 3. Primera vez: descarga completa
-            AppLogger.info("MetadataIndexManager", "First download - this will take a moment...")
-            val metadata = performFullSync()
-            memoryCache = metadata
-            metadata
+    suspend fun getMetadataIndex(): List<PerfumeMetadata> = mutex.withLock {
+        // 0. PRIMERO verificar versión del cache (antes de cualquier cache)
+        val savedVersion = if (versionVerified) CURRENT_INDEX_VERSION else store.getIndexVersion()
+        if (savedVersion < CURRENT_INDEX_VERSION) {
+            AppLogger.info(TAG, "Cache version outdated (v$savedVersion -> v$CURRENT_INDEX_VERSION) - forcing full download...")
+            memoryCache = null
+            return@withLock performFullDownload()
         }
+
+        versionVerified = true
+
+        // 1. Memoria (muy rápido)
+        memoryCache?.let { return@withLock it }
+
+        // 2. Caché permanente (disco). Los cambios los trae AppStartupService tras el login
+        val diskCache = store.loadIndex()
+        if (diskCache != null) {
+            if (diskCache.isEmpty()) {
+                AppLogger.warning(TAG, "Cache vacío detectado - forzando descarga completa...")
+                return@withLock performFullDownload()
+            }
+            AppLogger.info(TAG, "Loaded ${diskCache.size} from permanent cache")
+            memoryCache = diskCache
+            return@withLock diskCache
+        }
+
+        // 3. Primera vez: descarga completa
+        AppLogger.info(TAG, "First download - this will take a moment...")
+        performFullDownload()
     }
+
+    /**
+     * Como [getMetadataIndex], pero devuelve una lista vacía si falla (para las pantallas).
+     * La lista vacía no se guarda en memoria: la siguiente llamada lo vuelve a intentar.
+     */
+    suspend fun getAllMetadata(): List<PerfumeMetadata> = try {
+        getMetadataIndex()
+    } catch (e: Exception) {
+        AppLogger.error(TAG, "Could not load metadata index", e)
+        emptyList()
+    }
+
+    /** Hora (del servidor, en ms) del cambio más reciente del catálogo que tiene este dispositivo */
+    suspend fun latestCatalogChange(): Long? =
+        store.loadCursor(UPDATES_CURSOR_KEY)?.let { it.seconds * 1000 + it.nanoseconds / 1_000_000 }
 
     /**
      * Search perfumes by query
@@ -173,166 +196,155 @@ class MetadataIndexManager @Inject constructor(
         return result
     }
 
-    /**
-     * Force refresh from Firestore
-     */
-    suspend fun forceRefresh(): Boolean {
-        return mutex.withLock {
-            try {
-                val metadata = performFullSync()
-                memoryCache = metadata
-                true
-            } catch (e: Exception) {
-                AppLogger.error("MetadataIndexManager", "Force refresh failed", e)
-                false
-            }
+    /** Fuerza descarga completa (útil para debug o después de cambios masivos) */
+    suspend fun forceRefresh(): Boolean = try {
+        mutex.withLock {
+            store.clearIndex()
+            memoryCache = null
+            performFullDownload()
         }
+        true
+    } catch (e: Exception) {
+        AppLogger.error(TAG, "Force refresh failed", e)
+        false
     }
 
-    /**
-     * Perform incremental sync if needed (24h threshold)
-     * Returns true if sync was performed
-     * Equivalent to iOS shouldPerformBackgroundSync + syncIncrementalChanges
-     */
-    suspend fun syncIfNeeded(): Boolean {
-        val lastSync = cacheManager.getLastSyncTimestamp() ?: 0
-        val now = System.currentTimeMillis()
-        val hoursSinceLastSync = (now - lastSync) / 3600000.0
+    // MARK: - Full download
 
-        // Sync if more than 24 hours since last sync
-        if (now - lastSync > TimeUnit.HOURS.toMillis(24)) {
-            AppLogger.info("MetadataIndexManager", "Background sync triggered (${String.format("%.1f", hoursSinceLastSync)}h since last sync)")
-            return performIncrementalSync()
-        }
+    /** Se llama con [mutex] cogido: si otra llamada lo pide a la vez, espera y encuentra el índice en memoria */
+    private suspend fun performFullDownload(): List<PerfumeMetadata> {
+        val startTime = now()
+        val documents = remote.fetchAllPerfumes()
+        AppLogger.warning(TAG, "FIRESTORE READ: ${documents.size} docs (FULL INDEX) in ${now() - startTime}ms")
 
-        AppLogger.debug("MetadataIndexManager", "Background sync skipped (only ${String.format("%.1f", hoursSinceLastSync)}h since last sync, need 24h)")
-        return false
+        val metadata = documents.mapNotNull { it.metadata }
+
+        if (!store.saveIndex(metadata)) throw IOException("Could not save metadata index to disk")
+        // Desde el inicio de la descarga: lo que cambie mientras dura lo recoge el siguiente sync
+        store.saveLastSyncTimestamp(startTime)
+        // El siguiente sync parte del cambio más reciente recibido; los borrados, de ese mismo punto
+        store.saveCursor(UPDATES_CURSOR_KEY, latestUpdate(documents))
+        store.saveCursor(DELETIONS_CURSOR_KEY, null)
+        store.setIndexVersion(CURRENT_INDEX_VERSION)
+        versionVerified = true
+
+        memoryCache = metadata
+        AppLogger.info(TAG, "Cached ${metadata.size} perfumes permanently (disk + memory) - version $CURRENT_INDEX_VERSION")
+        return metadata
     }
 
-    // MARK: - Private Methods
+    // MARK: - Incremental sync
 
-    private suspend fun performFullSync(): List<PerfumeMetadata> = withContext(Dispatchers.IO) {
-        try {
-            AppLogger.info("MetadataIndexManager", "Starting full sync...")
+    /**
+     * Trae solo los cambios desde el último sync: perfumes modificados/creados (`updatedAt`) y borrados
+     * (`deleted_perfumes`: un borrado no aparece en la consulta por `updatedAt`).
+     * Devuelve los ids y keys de los perfumes cambiados o borrados (vacío si no hubo cambios).
+     * Si ya hay un sync en curso, espera a ese en vez de lanzar otro.
+     */
+    suspend fun syncIncrementalChanges(): Set<String> {
+        val sync = syncLock.withLock {
+            runningSync?.takeIf { it.isActive }
+                ?: scope.async { performIncrementalSync() }.also { runningSync = it }
+        }
+        return sync.await()
+    }
 
-            // IMPORTANTE: No usar orderBy porque Firebase excluye documentos
-            // que no tienen ese campo (ej: perfumes sin updatedAt)
-            val snapshot = firestore.collection(COLLECTION_PERFUMES)
-                .get()
-                .await()
+    private suspend fun performIncrementalSync(): Set<String> {
+        val lastSync = store.getLastSyncTimestamp()
+        if (lastSync == null) {
+            AppLogger.debug(TAG, "No last sync timestamp, skipping incremental sync")
+            return emptySet()
+        }
+        AppLogger.info(TAG, "Syncing changes since ${"%.1f".format((now() - lastSync) / 3_600_000.0)}h ago")
 
-            val metadata = snapshot.documents.mapNotNull { doc ->
-                try {
-                    doc.toObject(PerfumeMetadata::class.java)?.copy(id = doc.id)
-                } catch (e: Exception) {
-                    AppLogger.warning("MetadataIndexManager", "Failed to parse perfume: ${doc.id}")
-                    null
-                }
-            }
+        val startTime = now()
+        // Sin cursor guardado (no debería pasar tras la descarga completa de la v16): la hora del último sync
+        val since = store.loadCursor(UPDATES_CURSOR_KEY) ?: SyncCursor.fromMillis(lastSync)
+        val deletionsSince = store.loadCursor(DELETIONS_CURSOR_KEY) ?: since
 
-            // Save to disk cache
-            cacheManager.save(metadata, CacheManager.KEY_PERFUME_METADATA)
-            cacheManager.saveLastSyncTimestamp()
-            cacheManager.saveCacheVersion(CacheManager.CURRENT_CACHE_VERSION)
-
-            AppLogger.info("MetadataIndexManager", "Full sync completed: ${metadata.size} perfumes")
-            metadata
+        val documents = remote.fetchPerfumesUpdatedAfter(since)
+        // null si la consulta falla: el sync de cambios sigue, pero sin avanzar el cursor de borrados
+        val deletions = try {
+            remote.fetchDeletionsAfter(deletionsSince)
         } catch (e: Exception) {
-            AppLogger.error("MetadataIndexManager", "Full sync failed", e)
-            emptyList()
+            AppLogger.warning(TAG, "Could not fetch deleted perfumes: ${e.message}")
+            null
         }
-    }
+        val deletedIds = deletions?.map { it.id }?.toSet()
 
-    private suspend fun performIncrementalSync(): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val lastSync = cacheManager.getLastSyncTimestamp()
-            if (lastSync == null) {
-                AppLogger.debug("MetadataIndexManager", "No last sync timestamp, skipping incremental sync")
-                return@withContext false
+        // Los cursores avanzan hasta lo último recibido (cada consulta, el suyo), pero solo cuando esos
+        // cambios ya están en disco: si la app se cerrara antes, el siguiente sync los vuelve a pedir
+        val latestUpdate = latestUpdate(documents) ?: since
+        suspend fun advanceCursors() {
+            store.saveCursor(UPDATES_CURSOR_KEY, latestUpdate)
+            if (deletions != null) {
+                store.saveCursor(DELETIONS_CURSOR_KEY, deletions.mapNotNull { it.deletedAt }.maxOrNull() ?: deletionsSince)
             }
+        }
 
-            val lastSyncTimestamp = Timestamp(lastSync / 1000, ((lastSync % 1000) * 1_000_000).toInt())
-            val hoursSinceSync = (System.currentTimeMillis() - lastSync) / 3600000.0
-            AppLogger.info("MetadataIndexManager", "Syncing changes since ${String.format("%.1f", hoursSinceSync)}h ago")
+        if (documents.isEmpty() && deletedIds.isNullOrEmpty()) {
+            advanceCursors()
+            AppLogger.info(TAG, "No changes since last sync")
+            if (deletedIds != null) store.saveLastSyncTimestamp(startTime)
+            return emptySet()
+        }
 
-            val snapshot = firestore.collection(COLLECTION_PERFUMES)
-                .whereGreaterThan("updatedAt", lastSyncTimestamp)
-                .get()
-                .await()
+        AppLogger.warning(TAG, "FIRESTORE READ: ${documents.size} docs + ${deletedIds?.size ?: 0} deleted (INCREMENTAL) in ${now() - startTime}ms")
+        val updated = documents.mapNotNull { it.metadata }
 
-            if (snapshot.isEmpty) {
-                AppLogger.info("MetadataIndexManager", "No changes since last sync")
-                cacheManager.saveLastSyncTimestamp()
-                return@withContext false
-            }
+        return mutex.withLock {
+            val cached = (memoryCache ?: store.loadIndex() ?: emptyList()).toMutableList()
 
-            AppLogger.info("MetadataIndexManager", "FIRESTORE READ: ${snapshot.documents.size} docs (INCREMENTAL)")
-
-            val updatedPerfumes = snapshot.documents.mapNotNull { doc ->
-                try {
-                    doc.toObject(PerfumeMetadata::class.java)?.copy(id = doc.id)
-                } catch (e: Exception) {
-                    AppLogger.warning("MetadataIndexManager", "Error decoding metadata ${doc.id}")
-                    null
-                }
-            }
-
-            // Cargar caché actual y hacer merge
-            val currentCache = memoryCache ?: cacheManager.load<List<PerfumeMetadata>>(CacheManager.KEY_PERFUME_METADATA) ?: emptyList()
+            // Borrados primero (si un id borrado se vuelve a crear, el harness quita su registro)
+            val countBeforeDeletes = cached.size
+            if (!deletedIds.isNullOrEmpty()) cached.removeAll { it.id in deletedIds }
+            val deletedCount = countBeforeDeletes - cached.size
 
             // Merge: actualizar existentes y añadir nuevos
+            val positions = cached.withIndex().associate { (index, item) -> item.id to index }.toMutableMap()
             var updatedCount = 0
             var newCount = 0
-            val mutableCache = currentCache.toMutableList()
-
-            for (item in updatedPerfumes) {
-                val index = mutableCache.indexOfFirst { it.id == item.id }
-                if (index >= 0) {
-                    mutableCache[index] = item
+            for (item in updated) {
+                val index = positions[item.id]
+                if (index != null) {
+                    cached[index] = item
                     updatedCount++
                 } else {
-                    mutableCache.add(item)
+                    positions[item.id] = cached.size
+                    cached.add(item)
                     newCount++
                 }
             }
 
-            // Guardar caché actualizada (disco)
-            cacheManager.save(mutableCache, CacheManager.KEY_PERFUME_METADATA)
-            cacheManager.saveLastSyncTimestamp()
+            // Si falla el guardado, los cursores no avanzan y se repiten estos cambios
+            if (!store.saveIndex(cached)) throw IOException("Could not save metadata index to disk")
+            advanceCursors()
+            if (deletedIds != null) store.saveLastSyncTimestamp(startTime)
+            memoryCache = cached
 
-            // ✅ Actualizar cache en memoria también
-            memoryCache = mutableCache
-
-            AppLogger.info("MetadataIndexManager", "Synced: ${mutableCache.size} total ($updatedCount updated, $newCount new)")
-            true
-        } catch (e: Exception) {
-            AppLogger.warning("MetadataIndexManager", "Incremental sync failed: ${e.message}")
-            false
+            AppLogger.info(TAG, "Synced: ${cached.size} total ($updatedCount updated, $newCount new, $deletedCount deleted)")
+            updated.flatMap { listOf(it.id, it.key) }.filter { it.isNotEmpty() }.toSet() + deletedIds.orEmpty()
         }
     }
 
-    /**
-     * Clear all cached metadata
-     */
-    suspend fun clearCache() {
-        mutex.withLock {
-            memoryCache = null
-            cacheManager.delete(CacheManager.KEY_PERFUME_METADATA)
-        }
+    private fun latestUpdate(documents: List<RemotePerfume>): SyncCursor? =
+        documents.mapNotNull { it.updatedAt }.maxOrNull()
+
+    /** Solo memoria (al borrar la caché desde Ajustes, para que se vuelva a leer de disco o Firestore) */
+    fun clearMemory() {
+        memoryCache = null
+        versionVerified = false
     }
 
     /**
      * Get cache statistics
      */
     suspend fun getCacheStats(): CacheStats {
-        val metadata = memoryCache ?: cacheManager.load<List<PerfumeMetadata>>(CacheManager.KEY_PERFUME_METADATA)
-        val lastSync = cacheManager.getLastSyncTimestamp()
-        val version = cacheManager.getCacheVersion()
-
+        val metadata = memoryCache ?: store.loadIndex()
         return CacheStats(
             perfumeCount = metadata?.size ?: 0,
-            lastSyncTimestamp = lastSync,
-            cacheVersion = version,
+            lastSyncTimestamp = store.getLastSyncTimestamp(),
+            cacheVersion = "v${store.getIndexVersion()}",
             isLoaded = memoryCache != null
         )
     }
@@ -345,6 +357,13 @@ class MetadataIndexManager @Inject constructor(
     )
 
     companion object {
-        private const val COLLECTION_PERFUMES = "perfumes"
+        private const val TAG = "MetadataIndexManager"
+
+        // Misma versión que iOS (MetadataIndexManager.currentCacheVersion). v16: nota viva y votos.
+        // Subirla solo para cambios estructurales del modelo: obliga a descargar el índice entero.
+        const val CURRENT_INDEX_VERSION = 16
+
+        const val UPDATES_CURSOR_KEY = "metadata_index_updates_cursor"
+        const val DELETIONS_CURSOR_KEY = "metadata_index_deletions_cursor"
     }
 }

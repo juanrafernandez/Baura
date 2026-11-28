@@ -11,6 +11,7 @@ import com.jrlabs.baura.data.local.OnboardingManager
 import com.jrlabs.baura.data.remote.AuthService
 import com.jrlabs.baura.data.remote.PerfumeService
 import com.jrlabs.baura.data.remote.AppStartupService
+import com.jrlabs.baura.data.remote.FirestoreCatalogRemoteSource
 import com.jrlabs.baura.data.remote.BrandService
 import com.jrlabs.baura.data.remote.FamilyService
 import com.jrlabs.baura.data.remote.PerfumistService
@@ -78,7 +79,7 @@ object AppModule {
         cacheManager: CacheManager,
         firestore: FirebaseFirestore
     ): MetadataIndexManager {
-        return MetadataIndexManager(cacheManager, firestore)
+        return MetadataIndexManager(cacheManager, FirestoreCatalogRemoteSource(firestore))
     }
 
     // MARK: - Services

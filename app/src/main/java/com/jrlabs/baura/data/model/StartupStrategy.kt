@@ -34,12 +34,15 @@ sealed class StartupStrategy {
     val requiresLoadingScreen: Boolean
         get() = when (this) {
             is FreshInstall -> true
-            is PartialCache, is FullCache, is Error -> false
+            is PartialCache -> !available.hasMetadataIndex
+            is FullCache, is Error -> false
         }
 
+    /** Sin catálogo al día no se entra: las pantallas saldrían sin datos mientras se descarga (como iOS) */
     val canShowMainTabImmediately: Boolean
         get() = when (this) {
-            is FullCache, is PartialCache -> true
+            is FullCache -> true
+            is PartialCache -> available.hasMetadataIndex
             is FreshInstall, is Error -> false
         }
 }
