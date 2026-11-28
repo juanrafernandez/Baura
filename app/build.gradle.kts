@@ -81,6 +81,8 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // androidTest: mockk-android trae JUnit 5 y sus licencias se repiten
+            excludes += "/META-INF/{LICENSE.md,LICENSE-notice.md}"
         }
     }
 

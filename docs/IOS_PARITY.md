@@ -35,7 +35,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - Android no tiene proveedor: en el log sale "No AppCheckProvider installed".
 - Hay que integrar **Play Integrity**, con el proveedor de depuración en debug, antes de que se active la obligación de App Check en Firebase. Si se activa antes, Android dejará de poder leer.
 
-### P0.4 Reglas de Firestore
+### P0.4 Reglas de Firestore — hecho (rama `feature/p0.4-firestore-rules`)
 - Las reglas actuales están en `MyFragance/firestore.rules`.
 - Limitan los campos y tamaños de lo que escribe el usuario: documento `users/{uid}`, `tried_perfumes`, `wishlist`, `profiles` y `community_similarities` (con agregados validados).
 - **Comprobar cada escritura de Android contra esas reglas.** En la prueba inicial solo se verificó la lectura.
@@ -106,6 +106,13 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 ---
 
 ## Cómo probar
+
+### Escrituras contra las reglas (P0.4)
+`app/src/androidTest/.../rules/FirestoreRulesTest.kt` ejecuta cada escritura de los servicios contra `MyFragance/firestore.rules` en los emuladores de Firebase (proyecto `demo-baura`, nunca toca producción):
+1. `cd ~/Documents/GitHub/MyFragance && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home firebase emulators:start --only firestore,auth --project demo-baura`
+2. Con el `Pixel_7` arrancado: `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jrlabs.baura.rules.FirestoreRulesTest`
+3. Si se añade una escritura nueva, añadirla a ese test.
+
 - `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` (el JDK de Android Studio es Java 25 y Gradle 8.13 no lo soporta)
 - La carpeta del repo la sincroniza iCloud y a veces crea copias "`fichero 2`". Si la build falla con un error de Hilt sobre `... 2.java`, borra `app/build`. Si `git fetch` falla, borra `.git/refs/remotes/origin/HEAD 2`.
 - `./gradlew assembleDebug testDebugUnitTest`
