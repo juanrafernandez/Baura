@@ -1,9 +1,13 @@
 package com.jrlabs.baura.data.remote
 
 import com.google.firebase.Timestamp
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.jrlabs.baura.data.model.User
 import com.jrlabs.baura.utils.AppLogger
@@ -11,6 +15,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,8 +26,12 @@ import javax.inject.Singleton
 @Singleton
 class AuthService @Inject constructor(
     private val auth: FirebaseAuth,
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    private val similarityOpinionService: SimilarityOpinionService
 ) {
+    /** Reloj inyectable para los tests. */
+    internal var now: () -> Long = System::currentTimeMillis
+
     /**
      * Current Firebase user
      */
@@ -148,21 +157,107 @@ class AuthService @Inject constructor(
     // MARK: - Account Management
 
     /**
-     * Delete current user account
+     * Borra la cuenta, como AuthService.deleteAccount en iOS: primero los datos de Firestore y
+     * después la cuenta de Auth. Falla con [RequiresRecentLoginException] si el login no es reciente;
+     * hay que llamar a [reauthenticate] o [reauthenticateWithGoogle] y reintentar.
      */
     suspend fun deleteAccount(): Result<Unit> {
-        return try {
-            val userId = currentUserId ?: return Result.failure(Exception("No user logged in"))
+        val user = currentUser ?: return Result.failure(Exception("No hay usuario autenticado"))
+        val userId = user.uid
+        AppLogger.Auth.info("Starting account deletion for user: $userId")
 
-            // Delete user data from Firestore
+        // Antes de borrar nada: sin login reciente, Auth rechazaría el borrado y la cuenta quedaría vacía
+        val authTimeMillis = try {
+            user.getIdToken(false).await().authTimestamp * 1000
+        } catch (e: Exception) {
+            AppLogger.Auth.error("Error reading ID token before account deletion", e)
+            return Result.failure(e)
+        }
+        if (!AccountDeletionPolicy.isRecentLogin(authTimeMillis, now())) {
+            AppLogger.Auth.info("Account deletion requires recent login")
+            return Result.failure(RequiresRecentLoginException())
+        }
+
+        try {
             deleteUserData(userId)
+        } catch (e: Exception) {
+            // Sin borrar los datos no se borra la cuenta: el usuario puede reintentar
+            AppLogger.Auth.error("Error deleting Firestore data, account kept", e)
+            return Result.failure(e)
+        }
 
-            // Delete Firebase Auth user
-            currentUser?.delete()?.await()
+        return try {
+            user.delete().await()
+            AppLogger.Auth.info("Deleted account and all data for user: $userId")
+            Result.success(Unit)
+        } catch (e: FirebaseAuthRecentLoginRequiredException) {
+            AppLogger.Auth.error("Auth asked for recent login after deleting data", e)
+            Result.failure(RequiresRecentLoginException())
+        } catch (e: Exception) {
+            AppLogger.Auth.error("Error deleting Firebase Auth after deleting data", e)
+            Result.failure(e)
+        }
+    }
 
+    /** Proveedor con el que entró el usuario: "password", "google.com" o null. */
+    fun currentAuthProvider(): String? =
+        AccountDeletionPolicy.primaryProvider(currentUser?.providerData?.map { it.providerId }.orEmpty())
+
+    /** Vuelve a autenticar con la contraseña (necesario antes de borrar la cuenta). */
+    suspend fun reauthenticate(password: String): Result<Unit> {
+        val user = currentUser
+        val email = user?.email ?: return Result.failure(Exception("No hay usuario autenticado"))
+        return try {
+            user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+            AppLogger.Auth.info("Re-authentication successful for: ${user.uid}")
+            Result.success(Unit)
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            AppLogger.Auth.error("Re-authentication failed: wrong password", e)
+            Result.failure(Exception("La contraseña es incorrecta"))
+        } catch (e: Exception) {
+            AppLogger.Auth.error("Re-authentication failed", e)
+            Result.failure(e)
+        }
+    }
+
+    /** Vuelve a autenticar con un idToken de Google obtenido con [GoogleSignInHelper]. */
+    suspend fun reauthenticateWithGoogle(idToken: String): Result<Unit> {
+        val user = currentUser ?: return Result.failure(Exception("No hay usuario autenticado"))
+        return try {
+            user.reauthenticate(GoogleAuthProvider.getCredential(idToken, null)).await()
+            AppLogger.Auth.info("Re-authentication with Google successful for: ${user.uid}")
             Result.success(Unit)
         } catch (e: Exception) {
-            AppLogger.Auth.error("Delete account failed", e)
+            AppLogger.Auth.error("Re-authentication with Google failed", e)
+            Result.failure(e)
+        }
+    }
+
+    /** Exporta los datos del usuario en JSON (RGPD art. 20), con el formato de iOS. */
+    suspend fun exportUserData(appVersion: String): Result<String> {
+        val user = currentUser ?: return Result.failure(Exception("No hay usuario autenticado"))
+        val userRef = firestore.collection(COLLECTION_USERS).document(user.uid)
+        return try {
+            suspend fun docs(name: String) = userRef.collection(name).get().await().documents
+                .map { UserDataExport.Document(it.id, it.data.orEmpty()) }
+
+            val json = UserDataExport.toJson(
+                UserDataExport.Input(
+                    userId = user.uid,
+                    email = user.email,
+                    appVersion = appVersion,
+                    exportDate = Instant.ofEpochMilli(now()),
+                    user = userRef.get().await().data,
+                    triedPerfumes = docs("tried_perfumes"),
+                    wishlist = docs("wishlist"),
+                    profiles = docs("profiles"),
+                    similarityOpinions = docs(SUBCOLLECTION_OPINIONS)
+                )
+            )
+            AppLogger.Auth.info("Exported data for user: ${user.uid} (${json.length} chars)")
+            Result.success(json)
+        } catch (e: Exception) {
+            AppLogger.Auth.error("Error exporting user data", e)
             Result.failure(e)
         }
     }
@@ -193,18 +288,33 @@ class AuthService @Inject constructor(
     private suspend fun deleteUserData(userId: String) {
         val userRef = firestore.collection(COLLECTION_USERS).document(userId)
 
-        // Delete subcollections
-        val subcollections = listOf("profiles", "wishlist", "tried_perfumes")
-        subcollections.forEach { subcollection ->
-            val docs = userRef.collection(subcollection).get().await()
-            docs.documents.forEach { it.reference.delete().await() }
+        // 1. Retirar los votos de similitud (actualiza los agregados de la comunidad)
+        val opinions = userRef.collection(SUBCOLLECTION_OPINIONS).get().await().documents
+        opinions.forEach { opinion ->
+            similarityOpinionService.removeSimilarityOpinionById(opinion.id).getOrThrow()
+        }
+        AppLogger.Auth.info("Removed ${opinions.size} similarity opinions for user: $userId")
+
+        // 2. Subcolecciones del usuario
+        AccountDeletionPolicy.USER_SUBCOLLECTIONS.forEach { name ->
+            deleteCollection(userRef.collection(name))
         }
 
-        // Delete user document
+        // 3. Documento principal del usuario
         userRef.delete().await()
+    }
+
+    private suspend fun deleteCollection(collection: CollectionReference) {
+        val documents = collection.get().await().documents
+        AccountDeletionPolicy.batches(documents).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
     }
 
     companion object {
         private const val COLLECTION_USERS = "users"
+        private const val SUBCOLLECTION_OPINIONS = "similarity_opinions"
     }
 }

@@ -92,6 +92,7 @@ fun MainTabScreen(
     onNavigateToGiftProfileManagement: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
     onNavigateToCacheStats: () -> Unit = {},
+    onNavigateToAccountManagement: () -> Unit = {},
     onNavigateToEvaluation: (String, Boolean) -> Unit = { _, _ -> },
     onNavigateToTriedList: () -> Unit = {},
     onNavigateToWishlist: () -> Unit = {},
@@ -143,7 +144,8 @@ fun MainTabScreen(
                     onLogout = onLogout,
                     onShowOnboarding = onShowOnboarding,
                     onEditProfile = onNavigateToEditProfile,
-                    onCacheStats = onNavigateToCacheStats
+                    onCacheStats = onNavigateToCacheStats,
+                    onAccountManagement = onNavigateToAccountManagement
                 )
             }
         }

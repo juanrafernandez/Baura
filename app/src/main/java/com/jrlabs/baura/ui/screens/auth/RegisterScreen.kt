@@ -25,7 +25,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -211,7 +217,12 @@ fun RegisterScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Aviso legal, como SignUpView.swift
+                LegalConsentText(modifier = Modifier.fillMaxWidth())
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Register button
                 AppButton(
@@ -253,6 +264,32 @@ fun RegisterScreen(
             }
         }
     }
+}
+
+/** "Al crear una cuenta aceptas los Términos de Uso y la Política de Privacidad", con enlaces a baura.app. */
+@Composable
+internal fun LegalConsentText(modifier: Modifier = Modifier) {
+    val linkStyle = TextLinkStyles(SpanStyle(color = AppColors.brandAccent, fontWeight = FontWeight.SemiBold))
+    val text = buildAnnotatedString {
+        append("Al crear una cuenta aceptas los ")
+        withLink(LinkAnnotation.Url(LegalLinks.TERMS_URL, linkStyle)) { append("Términos de Uso") }
+        append(" y la ")
+        withLink(LinkAnnotation.Url(LegalLinks.PRIVACY_URL, linkStyle)) { append("Política de Privacidad") }
+        append(".")
+    }
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        color = AppColors.textSecondary,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+    )
+}
+
+/** Mismas URLs que iOS (SignUpView y SettingsView). */
+object LegalLinks {
+    const val TERMS_URL = "https://baura.app/terminos"
+    const val PRIVACY_URL = "https://baura.app/privacidad"
 }
 
 @Composable

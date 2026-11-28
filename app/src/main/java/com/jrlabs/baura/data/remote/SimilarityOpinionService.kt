@@ -162,10 +162,16 @@ class SimilarityOpinionService @Inject constructor(
      * @param perfumeA First perfume key
      * @param perfumeB Second perfume key
      */
-    suspend fun removeSimilarityOpinion(perfumeA: String, perfumeB: String): Result<Unit> {
+    suspend fun removeSimilarityOpinion(perfumeA: String, perfumeB: String): Result<Unit> =
+        removeSimilarityOpinionById(SimilarityOpinion.generateOpinionId(perfumeA, perfumeB))
+
+    /**
+     * Remove a similarity opinion by its document id, retracting the vote from the community
+     * aggregate (removeSimilarityOpinion(userId:opinionId:) in iOS). Used when deleting the account.
+     */
+    suspend fun removeSimilarityOpinionById(opinionId: String): Result<Unit> {
         val userId = currentUserId ?: return Result.failure(Exception("User not authenticated"))
 
-        val opinionId = SimilarityOpinion.generateOpinionId(perfumeA, perfumeB)
         val opinionRef = firestore
             .collection(COLLECTION_USERS)
             .document(userId)
@@ -183,8 +189,12 @@ class SimilarityOpinionService @Inject constructor(
             return Result.success(Unit) // Nothing to delete
         }
 
+        val perfumeA = opinionDoc.getString("perfumeAdded")
+        val perfumeB = opinionDoc.getString("similarTo")
         val similarityPercent = opinionDoc.getLong("similarityPercent")?.toInt()
-            ?: return Result.failure(Exception("Invalid opinion data"))
+        if (perfumeA == null || perfumeB == null || similarityPercent == null) {
+            return Result.failure(Exception("Invalid opinion data"))
+        }
 
         val communityId = CommunitySimilarity.generateCommunityId(perfumeA, perfumeB)
         val communityRef = firestore.collection(COLLECTION_COMMUNITY).document(communityId)

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.jrlabs.baura.R
+import com.jrlabs.baura.ui.screens.auth.LegalLinks
 import com.jrlabs.baura.ui.theme.*
 
 /**
@@ -57,7 +58,6 @@ fun SettingsScreen(
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showClearCacheResultDialog by remember { mutableStateOf(false) }
-    var showExportConfirmation by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -223,7 +223,7 @@ fun SettingsScreen(
                         iconColor = Color(0xFF8E8E93),
                         title = "Política de Privacidad",
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://baura.app/privacidad"))
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(LegalLinks.PRIVACY_URL))
                             context.startActivity(intent)
                         }
                     )
@@ -233,7 +233,7 @@ fun SettingsScreen(
                         iconColor = Color(0xFF8E8E93),
                         title = "Términos de Uso",
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://baura.app/terminos"))
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(LegalLinks.TERMS_URL))
                             context.startActivity(intent)
                         }
                     )
@@ -313,63 +313,6 @@ fun SettingsScreen(
             text = { Text("Se han eliminado los archivos temporales y la caché de imágenes. La aplicación volverá a descargar los datos necesarios.") },
             confirmButton = {
                 TextButton(onClick = { showClearCacheResultDialog = false }) {
-                    Text("OK")
-                }
-            }
-        )
-    }
-
-    // Export data confirmation dialog
-    if (showExportConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showExportConfirmation = false },
-            title = { Text("Exportar Datos") },
-            text = {
-                Text(
-                    "Se generará un archivo JSON con todos tus datos:\n\n" +
-                    "• Perfil de usuario\n" +
-                    "• Perfumes probados\n" +
-                    "• Lista de deseos\n" +
-                    "• Perfiles olfativos\n\n" +
-                    "¿Deseas continuar?"
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showExportConfirmation = false
-                        viewModel.exportUserData { uri ->
-                            if (uri != null) {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/json"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    putExtra(Intent.EXTRA_SUBJECT, "Mis datos de Baura")
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Compartir datos"))
-                            }
-                        }
-                    }
-                ) {
-                    Text("Exportar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExportConfirmation = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        )
-    }
-
-    // Export error dialog
-    uiState.exportError?.let { error ->
-        AlertDialog(
-            onDismissRequest = { viewModel.clearExportError() },
-            title = { Text("Error de Exportación") },
-            text = { Text(error) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.clearExportError() }) {
                     Text("OK")
                 }
             }
@@ -554,7 +497,7 @@ private fun StatCard(
  * Equivalent to SettingsSectionView.swift
  */
 @Composable
-private fun SettingsSection(
+internal fun SettingsSection(
     title: String,
     footer: String? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -603,7 +546,7 @@ private fun SettingsSection(
  * Equivalent to SettingsRowView.swift
  */
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     icon: ImageVector,
     iconColor: Color,
     title: String,

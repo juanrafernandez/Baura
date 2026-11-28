@@ -119,6 +119,7 @@ object AppLogger {
         fun loginSuccess(userId: String) = info(CATEGORY, "Login success: $userId")
         fun loginFailed(error: String) = warning(CATEGORY, "Login failed: $error")
         fun logout() = info(CATEGORY, "User logged out")
+        fun info(message: String) = AppLogger.info(CATEGORY, message)
         fun error(message: String, e: Throwable?) = AppLogger.error(CATEGORY, message, e)
     }
 

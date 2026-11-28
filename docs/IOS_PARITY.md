@@ -41,7 +41,9 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - **Comprobar cada escritura de Android contra esas reglas.** En la prueba inicial solo se verificó la lectura.
 - Lo mejor es probar con el emulador de Firestore (`firebase emulators:start --only firestore,auth`, que necesita Java 21) o con la cuenta de prueba en el emulador de Android, mirando el logcat por `PERMISSION_DENIED`.
 
-### P0.5 Cuenta y RGPD (Google Play lo exige)
+### P0.5 Cuenta y RGPD (Google Play lo exige) — hecho (rama `feature/p0.5-account-gdpr`)
+- Hecho en Android: pantalla Ajustes → Gestión de Cuenta (`AccountManagementScreen`), `AuthService.deleteAccount/reauthenticate/reauthenticateWithGoogle/exportUserData` y el aviso legal en `RegisterScreen`. El borrado retira antes los votos de `similarity_opinions` del agregado de la comunidad y exige un login de menos de 5 minutos, como iOS.
+- Pendiente de probar a mano: volver a autenticarse con Google (el emulador no tiene cuenta de Google).
 - **Borrar la cuenta:** primero los datos del usuario (subcolecciones y documento) y después la cuenta de Auth, volviendo a autenticar si hace falta (también con Google).
 - **Exportar los datos del usuario.**
 - **Enlaces a términos y privacidad en el registro.** La política está en la web: https://baura.app (componente `PrivacyPolicy`).
@@ -112,6 +114,10 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 1. `cd ~/Documents/GitHub/MyFragance && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home firebase emulators:start --only firestore,auth --project demo-baura`
 2. Con el `Pixel_7` arrancado: `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jrlabs.baura.rules.FirestoreRulesTest`
 3. Si se añade una escritura nueva, añadirla a ese test.
+
+El mismo test cubre el borrado de cuenta (votos retirados, login no reciente, reautenticación) y la exportación (P0.5). No borres las cuentas `baura.uitest*` de producción para probarlo.
+
+Si la build falla por un fichero "`... 2.kt`" o "`... 3.kt`" en `app/src`, son copias de iCloud sin seguimiento en git: muévelas fuera del repo.
 
 - `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` (el JDK de Android Studio es Java 25 y Gradle 8.13 no lo soporta)
 - La carpeta del repo la sincroniza iCloud y a veces crea copias "`fichero 2`". Si la build falla con un error de Hilt sobre `... 2.java`, borra `app/build`. Si `git fetch` falla, borra `.git/refs/remotes/origin/HEAD 2`.

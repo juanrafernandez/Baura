@@ -88,9 +88,10 @@ object AppModule {
     @Singleton
     fun provideAuthService(
         auth: FirebaseAuth,
-        firestore: FirebaseFirestore
+        firestore: FirebaseFirestore,
+        similarityOpinionService: SimilarityOpinionService
     ): AuthService {
-        return AuthService(auth, firestore)
+        return AuthService(auth, firestore, similarityOpinionService)
     }
 
     @Provides

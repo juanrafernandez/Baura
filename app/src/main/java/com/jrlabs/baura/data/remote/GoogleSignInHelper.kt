@@ -51,7 +51,7 @@ class GoogleSignInHelper @Inject constructor(
             handleSignInResult(result)
         } catch (e: GetCredentialCancellationException) {
             AppLogger.Auth.error("Google Sign-In cancelled by user", e)
-            Result.failure(Exception("Inicio de sesion cancelado"))
+            Result.failure(GoogleSignInCancelledException())
         } catch (e: NoCredentialException) {
             AppLogger.Auth.error("No Google accounts available", e)
             Result.failure(Exception("No hay cuentas de Google disponibles"))
@@ -84,3 +84,6 @@ class GoogleSignInHelper @Inject constructor(
         }
     }
 }
+
+/** El usuario cerró el diálogo de Google: no es un error que haya que mostrar. */
+class GoogleSignInCancelledException : Exception("Inicio de sesion cancelado")
