@@ -217,6 +217,31 @@ class MetadataIndexManagerTest {
         assertThat(manager.latestCatalogChange()).isEqualTo(1_000_500L)
     }
 
+    @Test
+    fun `a sync without news moves the sync time but not the latest catalog change`() = test {
+        givenSyncedIndex(meta("a"), updatesCursor = SyncCursor(1_000, 0))
+        val lastSyncBefore = store.lastSync
+
+        clock += 86_400_000
+        assertThat(manager.syncIncrementalChanges()).isEmpty()
+
+        assertThat(manager.latestCatalogChange()).isEqualTo(1_000_000L)
+        assertThat(store.lastSync).isAtLeast(lastSyncBefore)
+    }
+
+    @Test
+    fun `without a cursor the latest catalog change is the newest updatedAt in memory`() = test {
+        store.index = listOf(
+            meta("a").copy(updatedAt = com.google.firebase.Timestamp(2_000, 0)),
+            meta("b").copy(updatedAt = com.google.firebase.Timestamp(3_000, 0)),
+            meta("c")
+        )
+        store.version = CURRENT_INDEX_VERSION
+        manager.getMetadataIndex()
+
+        assertThat(manager.latestCatalogChange()).isEqualTo(3_000_000L)
+    }
+
     // MARK: - SyncCursor
 
     @Test

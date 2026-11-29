@@ -93,7 +93,8 @@ data class UnifiedProfile(
     // Timestamp when recommendations were last updated (for incremental updates)
     @get:PropertyName("recommendationsUpdatedAt")
     @set:PropertyName("recommendationsUpdatedAt")
-    @kotlinx.serialization.Transient
+    // Se guarda en la caché local: sin él, el recálculo incremental de recomendaciones no funciona
+    @kotlinx.serialization.Serializable(with = com.jrlabs.baura.data.model.serialization.TimestampSerializer::class)
     var recommendationsUpdatedAt: Timestamp? = null,
 
     // Order for sorting profiles (mapped to "orderIndex" in Firestore)

@@ -103,9 +103,14 @@ class MetadataIndexManager(
         emptyList()
     }
 
-    /** Hora (del servidor, en ms) del cambio más reciente del catálogo que tiene este dispositivo */
+    /**
+     * Hora (del servidor, en ms) del cambio más reciente del catálogo que tiene este dispositivo.
+     * No cambia si el sync no trae nada nuevo, a diferencia de la hora del último sync.
+     * Sin cursor, usa el `updatedAt` más reciente del índice en memoria, como iOS.
+     */
     suspend fun latestCatalogChange(): Long? =
         store.loadCursor(UPDATES_CURSOR_KEY)?.let { it.seconds * 1000 + it.nanoseconds / 1_000_000 }
+            ?: memoryCache?.mapNotNull { it.updatedAt?.toDate()?.time }?.maxOrNull()
 
     /**
      * Search perfumes by query

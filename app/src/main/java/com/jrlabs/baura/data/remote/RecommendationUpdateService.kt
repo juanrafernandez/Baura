@@ -4,7 +4,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.jrlabs.baura.config.AppConstants
-import com.jrlabs.baura.data.local.CacheManager
+import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.model.PerfumeMetadata
 import com.jrlabs.baura.data.model.RecommendedPerfume
 import com.jrlabs.baura.data.model.UnifiedProfile
@@ -19,10 +19,10 @@ import javax.inject.Singleton
  * RecommendationUpdateService - Manages incremental recommendation updates
  * Equivalent to RecommendationUpdateService.swift in iOS
  *
- * IMPORTANT: Uses catalog-based comparison, NOT fixed time intervals.
- * - Compares profile.recommendationsUpdatedAt with catalog.lastSyncTimestamp
- * - Only processes perfumes that changed since last update
- * - Merges new recommendations with existing ones
+ * Compara profile.recommendationsUpdatedAt con el último cambio real del catálogo
+ * (MetadataIndexManager.latestCatalogChange), no con la hora del último sync: esa avanza en cada
+ * arranque aunque no llegue nada y obligaba a recalcular y reescribir todos los perfiles cada vez.
+ * Si no hay perfumes cambiados, solo se guarda la fecha (markRecommendationsChecked), como iOS.
  *
  * This is efficient because:
  * - If no new perfumes in 30 days -> no recalculation needed
@@ -32,48 +32,51 @@ import javax.inject.Singleton
 class RecommendationUpdateService @Inject constructor(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    private val cacheManager: CacheManager
+    private val metadataIndexManager: MetadataIndexManager
 ) {
+    /** Reloj del móvil, sustituible en los tests */
+    internal var now: () -> Long = System::currentTimeMillis
+
     companion object {
         private const val TAG = "RecommendationUpdateService"
         private const val COLLECTION_USERS = "users"
         private const val COLLECTION_PROFILES = "profiles"
+
+        /**
+         * Hay que recalcular si nunca se calcularon o si el catálogo cambió después.
+         * Sin catálogo sincronizado no se puede comparar y no se recalcula.
+         */
+        fun needsUpdate(recommendationsUpdatedAtMillis: Long?, latestCatalogChangeMillis: Long?): Boolean {
+            if (recommendationsUpdatedAtMillis == null) return true
+            if (latestCatalogChangeMillis == null) return false
+            return latestCatalogChangeMillis > recommendationsUpdatedAtMillis
+        }
+
+        /**
+         * Fecha hasta la que quedan al día las recomendaciones: al menos el último cambio del catálogo
+         * (hora del servidor). Si el reloj del móvil va atrasado, now quedaría antes y se recalcularían cada vez.
+         */
+        fun checkedAt(nowMillis: Long, allPerfumes: List<PerfumeMetadata>, previousMillis: Long? = null): Long =
+            maxOf(
+                nowMillis,
+                allPerfumes.mapNotNull { it.updatedAt?.toDate()?.time }.maxOrNull() ?: Long.MIN_VALUE,
+                // La fecha no retrocede nunca
+                previousMillis ?: Long.MIN_VALUE
+            )
     }
 
     private val currentUserId: String?
         get() = auth.currentUser?.uid
 
-    /**
-     * Check if a profile's recommendations need updating.
-     *
-     * IMPORTANT: Compares with the catalog's last sync timestamp,
-     * NOT with a fixed time interval like 7 days.
-     *
-     * @param profile The profile to check
-     * @return true if recommendations need updating
-     */
+    /** Equivale a RecommendationUpdateService.needsUpdate en iOS */
     suspend fun needsUpdate(profile: UnifiedProfile): Boolean {
-        // If never updated, needs full update
-        val recsDate = profile.recommendationsUpdatedAt?.toDate()
-        if (recsDate == null) {
-            AppLogger.debug(TAG, "Profile '${profile.name}' has no recommendationsUpdatedAt -> needs update")
-            return true
+        val recsDate = profile.recommendationsUpdatedAt?.toDate()?.time
+        val latestChange = metadataIndexManager.latestCatalogChange()
+        val result = needsUpdate(recsDate, latestChange)
+        if (result) {
+            AppLogger.info(TAG, "Perfil '${profile.name}' necesita actualizar recomendaciones (recs=$recsDate, catálogo=$latestChange)")
         }
-
-        // Get catalog's last sync timestamp
-        val lastCatalogSync = cacheManager.getLastSyncTimestamp()
-        if (lastCatalogSync == null) {
-            AppLogger.debug(TAG, "No catalog sync timestamp -> can't compare")
-            return false
-        }
-
-        val catalogSyncDate = Date(lastCatalogSync)
-
-        // If catalog was synced AFTER recommendations, there might be changes
-        val needsUpdate = catalogSyncDate.after(recsDate)
-        AppLogger.debug(TAG, "Profile '${profile.name}': recsDate=$recsDate, catalogSync=$catalogSyncDate, needsUpdate=$needsUpdate")
-
-        return needsUpdate
+        return result
     }
 
     /**
@@ -127,12 +130,14 @@ class RecommendationUpdateService @Inject constructor(
         // Get ONLY modified/new perfumes
         val changedPerfumes = getChangedPerfumes(sinceDate, allPerfumes)
 
-        // If no changes, just update timestamp
+        val checkedAt = Date(checkedAt(now(), allPerfumes, profile.recommendationsUpdatedAt?.toDate()?.time))
+
+        // Sin cambios: solo se actualiza la fecha
         if (changedPerfumes.isEmpty()) {
             AppLogger.debug(TAG, "No changes in catalog for profile '${profile.name}'")
             return UpdateResult(
                 recommendations = currentRecs,
-                updatedAt = Date(),
+                updatedAt = checkedAt,
                 perfumesEvaluated = 0,
                 newPerfumesAdded = 0,
                 perfumesUpdated = 0
@@ -143,6 +148,7 @@ class RecommendationUpdateService @Inject constructor(
 
         var newCount = 0
         var updatedCount = 0
+        var removedCount = 0
 
         // Process ONLY changed perfumes
         for (metadata in changedPerfumes) {
@@ -151,8 +157,9 @@ class RecommendationUpdateService @Inject constructor(
                 continue
             }
 
-            // Check gender filter
+            // Si ya no pasa el filtro de género, se quita de las recomendaciones, como en iOS
             if (!matchesGenderFilter(metadata, profile.genderFilter)) {
+                if (currentRecs.removeAll { it.perfumeId == metadata.key || it.perfumeId == metadata.id }) removedCount++
                 continue
             }
 
@@ -165,7 +172,7 @@ class RecommendationUpdateService @Inject constructor(
             // Skip if excluded or score too low
             if (result.isExcluded || result.totalScore < AppConstants.Scoring.MINIMUM_MATCH_THRESHOLD) {
                 // Remove from recommendations if it existed
-                currentRecs.removeAll { it.perfumeId == metadata.key || it.perfumeId == metadata.id }
+                if (currentRecs.removeAll { it.perfumeId == metadata.key || it.perfumeId == metadata.id }) removedCount++
                 continue
             }
 
@@ -196,14 +203,15 @@ class RecommendationUpdateService @Inject constructor(
         currentRecs.sortByDescending { it.matchPercentage }
 
         val elapsed = System.currentTimeMillis() - startTime
-        AppLogger.info(TAG, "Recommendations updated in ${elapsed}ms: +$newCount new, $updatedCount updated")
+        AppLogger.info(TAG, "Recommendations updated in ${elapsed}ms: +$newCount new, $updatedCount updated, -$removedCount removed")
 
         return UpdateResult(
             recommendations = currentRecs,
-            updatedAt = Date(),
+            updatedAt = checkedAt,
             perfumesEvaluated = changedPerfumes.size,
             newPerfumesAdded = newCount,
-            perfumesUpdated = updatedCount
+            perfumesUpdated = updatedCount,
+            perfumesRemoved = removedCount
         )
     }
 
@@ -258,6 +266,27 @@ class RecommendationUpdateService @Inject constructor(
     }
 
     /**
+     * Sin cambios para el perfil: guarda solo la fecha, sin reescribir las recomendaciones.
+     * Equivale a ProfileService.markRecommendationsChecked en iOS.
+     */
+    suspend fun markRecommendationsChecked(profileId: String, at: Date): Result<Unit> {
+        val userId = currentUserId ?: return Result.failure(Exception("No user logged in"))
+        return try {
+            firestore.collection(COLLECTION_USERS)
+                .document(userId)
+                .collection(COLLECTION_PROFILES)
+                .document(profileId)
+                .update("recommendationsUpdatedAt", Timestamp(at))
+                .await()
+            AppLogger.debug(TAG, "Recommendations checked for profile $profileId")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            AppLogger.error(TAG, "Failed to mark recommendations checked: $profileId", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
      * Result of an incremental update
      */
     data class UpdateResult(
@@ -265,9 +294,11 @@ class RecommendationUpdateService @Inject constructor(
         val updatedAt: Date,
         val perfumesEvaluated: Int,
         val newPerfumesAdded: Int,
-        val perfumesUpdated: Int
+        val perfumesUpdated: Int,
+        val perfumesRemoved: Int = 0
     ) {
+        // Las bajas también cuentan: en iOS no, y la lista sin el perfume quitado no llegaba a guardarse
         val hasChanges: Boolean
-            get() = newPerfumesAdded > 0 || perfumesUpdated > 0
+            get() = newPerfumesAdded > 0 || perfumesUpdated > 0 || perfumesRemoved > 0
     }
 }
