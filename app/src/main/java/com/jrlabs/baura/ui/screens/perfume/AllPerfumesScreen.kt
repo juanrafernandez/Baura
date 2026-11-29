@@ -1,5 +1,6 @@
 package com.jrlabs.baura.ui.screens.perfume
 
+import com.jrlabs.baura.data.model.currentRating
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -122,7 +123,7 @@ fun AllPerfumesScreen(
 
                 // Popularity filter
                 val matchesPopularity = PopularityRange.matchesAny(
-                    item.perfume.popularity ?: 0.0,
+                    item.perfume.currentRating ?: 0.0,
                     selectedPopularityRanges.toList()
                 )
 

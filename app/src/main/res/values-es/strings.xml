@@ -170,4 +170,15 @@
     <string name="scanner_which_one">¿CUÁL ES?</string>
     <string name="scanner_permission_message">Permite el acceso a la cámara en Ajustes para buscar perfumes apuntando al frasco.</string>
     <string name="scanner_open_settings">Abrir Ajustes</string>
+
+    <!-- Valoración de la comunidad (P1.3) -->
+    <string name="not_specified">No especificado</string>
+    <plurals name="rating_count">
+        <item quantity="one">· %d valoración</item>
+        <item quantity="other">· %d valoraciones</item>
+    </plurals>
+    <plurals name="according_to_users">
+        <item quantity="one">según %d usuario</item>
+        <item quantity="other">según %d usuarios</item>
+    </plurals>
 </resources>

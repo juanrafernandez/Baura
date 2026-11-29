@@ -210,7 +210,7 @@ class ExploreViewModel @Inject constructor(
 
                 // 9. Popularity filter (range slider like iOS)
                 val matchesPopularity = run {
-                    val pop = perfume.popularity ?: 0.0
+                    val pop = perfume.currentRating ?: 0.0
                     pop >= state.popularityRange.start && pop <= state.popularityRange.endInclusive
                 }
 
@@ -249,18 +249,18 @@ class ExploreViewModel @Inject constructor(
                                 score
                             }
                             .thenByDescending { it.imageURL != null }
-                            .thenByDescending { it.popularity ?: 0.0 }
+                            .thenByDescending { it.currentRating ?: 0.0 }
                         )
                     } else {
                         // No search, sort by popularity with images first
                         filtered.sortedWith(
                             compareByDescending<PerfumeMetadata> { it.imageURL != null }
-                                .thenByDescending { it.popularity ?: 0.0 }
+                                .thenByDescending { it.currentRating ?: 0.0 }
                         )
                     }
                 }
-                SortOrder.POPULARITY_DESC -> filtered.sortedByDescending { it.popularity ?: 0.0 }
-                SortOrder.POPULARITY_ASC -> filtered.sortedBy { it.popularity ?: 0.0 }
+                SortOrder.POPULARITY_DESC -> filtered.sortedByDescending { it.currentRating ?: 0.0 }
+                SortOrder.POPULARITY_ASC -> filtered.sortedBy { it.currentRating ?: 0.0 }
                 SortOrder.NAME_ASC -> filtered.sortedBy { it.name }
                 SortOrder.NAME_DESC -> filtered.sortedByDescending { it.name }
             }

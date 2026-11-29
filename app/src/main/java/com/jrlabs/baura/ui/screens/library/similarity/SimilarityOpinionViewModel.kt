@@ -162,7 +162,7 @@ class SimilarityOpinionViewModel @Inject constructor(
                 family = metadata?.family,
                 perfumeGender = metadata?.gender,
                 personalRating = item.rating,
-                globalRating = metadata?.popularity
+                globalRating = metadata?.currentRating
             )
         }
     }

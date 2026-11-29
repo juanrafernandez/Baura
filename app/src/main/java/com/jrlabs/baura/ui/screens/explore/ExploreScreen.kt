@@ -184,8 +184,8 @@ fun ExploreScreen(
                             else -> perfume.family.replaceFirstChar { it.uppercase() }
                         }
 
-                        // Use popularity or default to 10.0 like iOS
-                        val displayRating = perfume.popularity ?: 10.0
+                        // La nota viva o la popularity; sin ninguna, no se muestra (no se inventa un 10)
+                        val displayRating = perfume.currentRating
 
                         PerfumeCompactCard(
                             name = perfume.name,
@@ -195,8 +195,8 @@ fun ExploreScreen(
                             imageUrl = perfume.imageURL,
                             onClick = { onNavigateToPerfumeDetail(perfume.id) },
                             modifier = Modifier.fillMaxWidth(),
-                            rating = displayRating,
-                            showRating = true,
+                            rating = displayRating ?: 0.0,
+                            showRating = displayRating != null,
                             ratingBadgeType = RatingBadgeType.STAR,
                             family = familyDisplayName,
                             imageHeight = 130

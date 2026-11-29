@@ -1,5 +1,6 @@
 package com.jrlabs.baura.ui.screens.test
 
+import com.jrlabs.baura.data.model.currentRating
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -728,7 +729,7 @@ private fun RecommendationCard(
                         }
 
                         // Rating (if available)
-                        perfume?.popularity?.let { rating ->
+                        perfume?.currentRating?.let { rating ->
                             if (rating > 0) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),

@@ -17,8 +17,9 @@ enum class Duration(val value: String, val displayNameEs: String, val displayNam
     @SerialName("long")
     LONG("long", "Larga", "Long"),
 
-    @SerialName("veryLong")
-    VERY_LONG("veryLong", "Muy Larga", "Very Long");
+    // Valor del catálogo y del servidor (votes.js): "very_long"
+    @SerialName("very_long")
+    VERY_LONG("very_long", "Muy Larga", "Very Long");
 
     fun displayName(language: String = "es"): String {
         return if (language == "en") displayNameEn else displayNameEs
