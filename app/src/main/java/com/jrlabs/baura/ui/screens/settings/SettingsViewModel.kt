@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.jrlabs.baura.data.local.CacheManager
 import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.remote.AuthService
+import com.jrlabs.baura.data.remote.EmailVerificationMonitor
 import com.jrlabs.baura.data.remote.ProfileService
 import com.jrlabs.baura.data.remote.TriedPerfumeService
 import com.jrlabs.baura.data.remote.UserService
@@ -38,7 +39,8 @@ class SettingsViewModel @Inject constructor(
     private val metadataIndexManager: MetadataIndexManager,
     private val triedPerfumeService: TriedPerfumeService,
     private val wishlistService: WishlistService,
-    private val profileService: ProfileService
+    private val profileService: ProfileService,
+    private val emailVerificationMonitor: EmailVerificationMonitor
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -46,6 +48,12 @@ class SettingsViewModel @Inject constructor(
 
     init {
         loadData()
+        // El aviso sigue al monitor, que también se actualiza al arrancar, al entrar y al volver a la app
+        viewModelScope.launch {
+            emailVerificationMonitor.pending.collect { pending ->
+                _uiState.update { it.copy(isEmailVerificationPending = pending) }
+            }
+        }
     }
 
     private fun loadData() {
@@ -136,12 +144,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Comprueba si falta confirmar el email (al abrir Ajustes y al volver a la app, como en iOS). */
+    /** Comprueba si falta confirmar el email al abrir Ajustes (al volver a la app lo hace BauraNavHost). */
     fun refreshEmailVerification() {
-        viewModelScope.launch {
-            val pending = authService.refreshEmailVerificationPending()
-            _uiState.update { it.copy(isEmailVerificationPending = pending) }
-        }
+        emailVerificationMonitor.requestRefresh()
     }
 
     fun resendVerificationEmail() {
