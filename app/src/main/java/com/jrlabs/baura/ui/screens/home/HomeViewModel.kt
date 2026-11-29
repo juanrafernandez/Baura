@@ -14,6 +14,15 @@ import com.jrlabs.baura.data.remote.TriedPerfumeService
 import com.jrlabs.baura.data.remote.UserService
 import com.jrlabs.baura.data.remote.WishlistService
 import com.jrlabs.baura.utils.AppLogger
+import com.jrlabs.baura.R
+import com.jrlabs.baura.data.model.PerfumeMetadata
+import com.jrlabs.baura.data.remote.NotesService
+import com.jrlabs.baura.domain.home.DailyPerfumePick
+import com.jrlabs.baura.domain.home.DailyPerfumeStore
+import com.jrlabs.baura.domain.home.HomeContent
+import com.jrlabs.baura.domain.home.HomeContentBuilder
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.google.firebase.auth.FirebaseAuth
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +52,9 @@ class HomeViewModel @Inject constructor(
     private val metadataIndexManager: MetadataIndexManager,
     private val cacheManager: CacheManager,
     private val recommendationUpdateService: RecommendationUpdateService,
-    private val auth: FirebaseAuth
+    private val auth: FirebaseAuth,
+    private val dailyStore: DailyPerfumeStore,
+    private val notesService: NotesService
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -56,6 +67,13 @@ class HomeViewModel @Inject constructor(
 
     // Track pending profiles for perfume lookup after metadata loads
     private var pendingProfiles: List<UnifiedProfile>? = null
+
+    // Catálogo completo para la novedad del día y nombres de notas para la tarjeta ancha
+    private var catalog: List<PerfumeMetadata> = emptyList()
+    private var noteNames: Map<String, String> = emptyMap()
+    private var contentJob: Job? = null
+    private var undoAction: (suspend () -> Unit)? = null
+    private var undoCounter = 0L
 
     init {
         AppLogger.debug("HomeViewModel", ">>> HomeViewModel CREATED at ${System.currentTimeMillis()}")
@@ -127,13 +145,7 @@ class HomeViewModel @Inject constructor(
                 val allMetadata = metadataIndexManager.getAllMetadata()
                 metadataById = allMetadata.associateBy { it.id }
                 metadataByKey = allMetadata.associateBy { it.key }
-
-                // Debug: log all versace perfumes
-                val versacePerfumes = allMetadata.filter { it.brand.contains("versace", ignoreCase = true) }
-                AppLogger.debug("HomeViewModel", "Versace perfumes found: ${versacePerfumes.size}")
-                versacePerfumes.forEach {
-                    AppLogger.debug("HomeViewModel", "  Versace: id=${it.id}, key=${it.key}, name=${it.name}")
-                }
+                catalog = allMetadata
                 metadataCacheLoaded = true
                 AppLogger.debug("HomeViewModel", "Pre-loaded ${allMetadata.size} perfumes into memory cache")
             }
@@ -143,8 +155,9 @@ class HomeViewModel @Inject constructor(
             val profilesToUse = profiles.ifEmpty { _uiState.value.profiles }
             val perfumesCache = loadPerfumesFromCache(profilesToUse)
             withContext(Dispatchers.Main) {
-                _uiState.update { it.copy(perfumesCache = perfumesCache) }
+                _uiState.update { it.copy(perfumesCache = perfumesCache, isCatalogReady = metadataById.isNotEmpty()) }
             }
+            refreshContent()
         } catch (e: Exception) {
             AppLogger.error("HomeViewModel", "Error loading metadata", e)
         }
@@ -179,6 +192,7 @@ class HomeViewModel @Inject constructor(
 
                 // Check for profiles that need recommendation updates
                 checkProfilesForRecommendationUpdates(profiles)
+                refreshContent()
             }
         }
 
@@ -193,6 +207,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             wishlistService.getWishlistFlow().collect { items ->
                 _uiState.update { it.copy(wishlistItems = items) }
+                refreshContent()
             }
         }
 
@@ -200,7 +215,19 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             triedPerfumeService.getTriedPerfumesFlow().collect { items ->
                 _uiState.update { it.copy(triedPerfumes = items) }
+                refreshContent()
             }
+        }
+
+        // Nombres de las notas (solo para la tarjeta ancha de la segunda fila)
+        viewModelScope.launch(Dispatchers.IO) {
+            noteNames = try {
+                notesService.getAllNotes().associate { it.key to it.name }
+            } catch (e: Exception) {
+                AppLogger.error("HomeViewModel", "Could not load notes", e)
+                emptyMap()
+            }
+            refreshContent()
         }
     }
 
@@ -366,6 +393,159 @@ class HomeViewModel @Inject constructor(
         loadData()
     }
 
+    // MARK: - Perfume del día (P1.1, como HomeTabView.swift)
+
+    private val userId: String? get() = auth.currentUser?.uid
+
+    private fun personalProfiles(state: HomeUiState = _uiState.value) =
+        state.profiles.filter { it.profileType.equals("personal", ignoreCase = true) }
+
+    private fun lookup(idOrKey: String): PerfumeMetadata? = metadataById[idOrKey] ?: metadataByKey[idOrKey]
+
+    /** Recalcula el contenido de Inicio con el último estado (la última petición cancela las anteriores) */
+    private fun refreshContent() {
+        contentJob?.cancel()
+        contentJob = viewModelScope.launch(Dispatchers.Default) {
+            if (!metadataCacheLoaded) return@launch
+            val state = _uiState.value
+            val uid = userId
+            val content = HomeContentBuilder.build(
+                personalProfiles = personalProfiles(state),
+                tried = state.triedPerfumes,
+                wishlist = state.wishlistItems,
+                catalog = catalog,
+                lookup = ::lookup,
+                pinned = uid?.let { dailyStore.pinnedPick(it) }
+            )
+            // Se fija el que se muestra para el resto del día
+            val pick = content.dailyPick
+            if (uid != null && pick != null && pick.profile.id != null) {
+                dailyStore.pin(DailyPerfumeStore.PinnedPick(pick.profile.id!!, pick.recommendation.perfumeId), uid)
+            }
+            val showcase = SHOWCASE_KEYS.mapNotNull { lookup(it) }
+            val reactions = uid?.let { dailyStore.reactions(it) } ?: 0
+            withContext(Dispatchers.Main) {
+                _uiState.update { it.copy(content = content, showcase = showcase, reactionsToday = reactions) }
+            }
+        }
+    }
+
+    /** Hasta 3 notas, primero corazón y fondo (las que definen el perfume); solo las que tienen nombre */
+    fun mainNotes(perfume: PerfumeMetadata): String? {
+        val keys = (perfume.heartNotes.orEmpty() + perfume.baseNotes.orEmpty() + perfume.topNotes.orEmpty()).distinct()
+        val names = keys.mapNotNull { noteNames[it]?.takeIf { name -> name.isNotBlank() } }.take(3)
+        return names.takeIf { it.isNotEmpty() }?.joinToString(", ")
+    }
+
+    /** "Me interesa": a la lista de deseos, con deshacer */
+    fun onInterested() {
+        val perfume = _uiState.value.content.dailyPerfume ?: return
+        AppLogger.info("HomeViewModel", "Daily perfume: interested '${perfume.key}'")
+        viewModelScope.launch {
+            wishlistService.addToWishlist(perfume.id).onSuccess {
+                offerUndo(R.string.home_added_to_wishlist) { wishlistService.removeFromWishlist(perfume.id) }
+            }
+        }
+    }
+
+    /** "Ya lo conozco": a probados (por key, como iOS), fuera de la lista de deseos y se propone opinar */
+    fun onKnown() {
+        val perfume = _uiState.value.content.dailyPerfume ?: return
+        if (perfume.key.isEmpty()) return
+        AppLogger.info("HomeViewModel", "Daily perfume: known '${perfume.key}'")
+        viewModelScope.launch {
+            val added = triedPerfumeService.addTriedPerfume(TriedPerfume(id = perfume.key, perfumeId = perfume.key))
+            if (added.isFailure) {
+                AppLogger.error("HomeViewModel", "Could not mark as tried", added.exceptionOrNull())
+                return@launch
+            }
+            // La lista de deseos guarda por id y probados por key: se quita cualquier entrada que coincida
+            val wishlistIds = _uiState.value.wishlistItems.map { it.perfumeId }.toSet()
+            setOf(perfume.id, perfume.key).filter { it in wishlistIds }.forEach { wishlistService.removeFromWishlist(it) }
+            countReaction(+1)
+            _uiState.update { it.copy(perfumeForOpinion = perfume) }
+        }
+    }
+
+    fun onOpinionAccepted() {
+        val perfume = _uiState.value.perfumeForOpinion ?: return
+        _uiState.update { it.copy(perfumeForOpinion = null, evaluationToOpen = perfume.key) }
+    }
+
+    fun onEvaluationOpened() = _uiState.update { it.copy(evaluationToOpen = null) }
+
+    /** "Ahora no": se puede deshacer el marcado como probado */
+    fun onOpinionDeclined() {
+        val perfume = _uiState.value.perfumeForOpinion ?: return
+        _uiState.update { it.copy(perfumeForOpinion = null) }
+        offerUndo(R.string.home_marked_tried) {
+            triedPerfumeService.removeTriedPerfume(perfume.key)
+            countReaction(-1)
+        }
+    }
+
+    /** "No es para mí": la primera vez se avisa de que el perfil no lo volverá a recomendar */
+    fun onNotForMe() {
+        val pick = _uiState.value.content.dailyPick ?: return
+        if (dailyStore.hasConfirmedDismiss) dismiss(pick) else _uiState.update { it.copy(dismissToConfirm = pick) }
+    }
+
+    fun onDismissConfirmed() {
+        val pick = _uiState.value.dismissToConfirm ?: return
+        dailyStore.hasConfirmedDismiss = true
+        _uiState.update { it.copy(dismissToConfirm = null) }
+        dismiss(pick)
+    }
+
+    fun onDismissCancelled() = _uiState.update { it.copy(dismissToConfirm = null) }
+
+    private fun dismiss(pick: DailyPerfumePick) {
+        val profileId = pick.profile.id ?: return
+        val perfumeId = pick.recommendation.perfumeId
+        AppLogger.info("HomeViewModel", "Daily perfume: not for me '$perfumeId'")
+        viewModelScope.launch {
+            val current = currentDismissed(profileId)
+            profileService.updateDismissedPerfumes(profileId, (current + perfumeId).distinct()).onSuccess {
+                countReaction(+1)
+                offerUndo(R.string.home_dismissed) {
+                    profileService.updateDismissedPerfumes(profileId, currentDismissed(profileId) - perfumeId)
+                    countReaction(-1)
+                }
+            }
+        }
+    }
+
+    private fun currentDismissed(profileId: String): List<String> =
+        _uiState.value.profiles.firstOrNull { it.id == profileId }?.dismissedPerfumeIds.orEmpty()
+
+    fun onUndo(id: Long) {
+        if (_uiState.value.pendingUndo?.id != id) return
+        val action = undoAction
+        undoAction = null
+        _uiState.update { it.copy(pendingUndo = null) }
+        action?.let { viewModelScope.launch { it() } }
+    }
+
+    /** El aviso de deshacer dura 5 s, como en iOS */
+    private fun offerUndo(messageRes: Int, action: suspend () -> Unit) {
+        val id = ++undoCounter
+        undoAction = action
+        _uiState.update { it.copy(pendingUndo = HomeUndo(id, messageRes)) }
+        viewModelScope.launch {
+            delay(UNDO_DURATION_MS)
+            if (_uiState.value.pendingUndo?.id == id) {
+                undoAction = null
+                _uiState.update { it.copy(pendingUndo = null) }
+            }
+        }
+    }
+
+    private fun countReaction(delta: Int) {
+        val uid = userId ?: return
+        val count = if (delta > 0) dailyStore.addReaction(uid) else dailyStore.removeReaction(uid)
+        _uiState.update { it.copy(reactionsToday = count) }
+    }
+
     /**
      * Update dismissed perfume IDs for a profile
      */
@@ -414,6 +594,17 @@ class HomeViewModel @Inject constructor(
 /**
  * Home screen UI state
  */
+/** Reacción al perfume del día que se puede deshacer durante unos segundos */
+data class HomeUndo(val id: Long, val messageRes: Int)
+
+private const val UNDO_DURATION_MS = 5_000L
+
+/**
+ * Perfumes conocidos de estilos distintos para la portada sin perfil: centro, izquierda, derecha
+ * (los mismos que DailyPerfumeEmptyCard.showcaseKeys en iOS, con las fotos revisadas a mano)
+ */
+private val SHOWCASE_KEYS = listOf("tom_ford_black_orchid", "yves_saint_laurent_libre", "creed_aventus")
+
 data class HomeUiState(
     val isLoading: Boolean = true,  // Start with loading = true to avoid flash of empty state
     val hasLoadedProfiles: Boolean = false,  // Track if profiles have been loaded at least once
@@ -424,5 +615,14 @@ data class HomeUiState(
     val triedPerfumes: List<TriedPerfume> = emptyList(),
     val perfumesCache: Map<String, Perfume> = emptyMap(),
     val profilesNeedingUpdate: List<String> = emptyList(),  // Profile IDs that need recommendation updates
-    val error: String? = null
+    val error: String? = null,
+    // Perfume del día y segunda fila
+    val content: HomeContent = HomeContent(),
+    val isCatalogReady: Boolean = false,
+    val showcase: List<PerfumeMetadata> = emptyList(),
+    val reactionsToday: Int = 0,
+    val pendingUndo: HomeUndo? = null,
+    val dismissToConfirm: DailyPerfumePick? = null,
+    val perfumeForOpinion: PerfumeMetadata? = null,
+    val evaluationToOpen: String? = null
 )

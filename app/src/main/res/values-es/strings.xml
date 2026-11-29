@@ -24,9 +24,9 @@
     <string name="logout">Cerrar sesión</string>
 
     <!-- Home -->
-    <string name="greeting_morning">Buenos días</string>
-    <string name="greeting_afternoon">Buenas tardes</string>
-    <string name="greeting_evening">Buenas noches</string>
+    <string name="greeting_morning">Buenos días, %1$s</string>
+    <string name="greeting_afternoon">Buenas tardes, %1$s</string>
+    <string name="greeting_evening">Buenas noches, %1$s</string>
     <string name="your_profile">Tu Perfil</string>
     <string name="wishlist">Lista de deseos</string>
     <string name="tried_perfumes">Perfumes probados</string>
@@ -116,4 +116,34 @@
     <string name="family_aquatic">Acuáticos</string>
     <string name="family_green">Verdes</string>
     <string name="family_gourmand">Gourmand</string>
+
+    <!-- Inicio: perfume del día (P1.1) -->
+    <string name="user_fallback_name">Usuario</string>
+    <string name="home_daily_title">TU PERFUME DE HOY</string>
+    <string name="home_from_wishlist">DE TU LISTA</string>
+    <string name="home_new_release">NOVEDAD</string>
+    <string name="home_in_wishlist">En tu lista</string>
+    <string name="home_interested">Me interesa</string>
+    <string name="home_known">Ya lo conozco</string>
+    <string name="home_not_for_me">No es para mí</string>
+    <string name="home_match_percent">%1$d%% de afinidad</string>
+    <string name="home_from_profile">De tu perfil %1$s</string>
+    <string name="home_done_title">Ya has visto tus perfumes de hoy</string>
+    <string name="home_done_message">Mañana tendrás uno nuevo de tus perfiles.</string>
+    <string name="home_empty_title">Descubre tu perfume ideal</string>
+    <string name="home_empty_message">Responde unas 10 preguntas sobre lo que te gusta y cada día te propondremos un perfume pensado para ti, con su afinidad.</string>
+    <string name="home_empty_button">Hacer Test Olfativo</string>
+    <string name="home_no_recommendations">Ahora mismo no hay recomendaciones nuevas en tus perfiles.</string>
+    <string name="home_added_to_wishlist">Añadido a tu lista de deseos</string>
+    <string name="home_marked_tried">Marcado como probado</string>
+    <string name="home_dismissed">Descartado</string>
+    <string name="home_undo">Deshacer</string>
+    <string name="home_dismiss_title">¿No es para ti?</string>
+    <string name="home_dismiss_message">Dejará de recomendarse en tu perfil %1$s. Puedes recuperarlo desde la lista completa del perfil, en Test.</string>
+    <string name="home_dismiss_confirm">Descartar</string>
+    <string name="home_opinion_title">¿Añadir tu opinión?</string>
+    <string name="home_opinion_message">Ya está en tus perfumes probados. Cuéntanos qué te pareció para mejorar tus recomendaciones. También puedes hacerlo más tarde desde su ficha.</string>
+    <string name="home_opinion_confirm">Añadir mi opinión</string>
+    <string name="home_opinion_later">Ahora no</string>
+    <string name="home_match_explanation">Afinidad con tu perfil %1$s: cuánto encaja este perfume con tus gustos, según tu test olfativo.</string>
 </resources>

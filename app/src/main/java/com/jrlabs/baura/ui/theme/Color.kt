@@ -23,6 +23,8 @@ object AppColors {
     val surfaceCard = Color(0xFFFFFFFF)
     val surfaceModal = Color(0xFFFFFFFF)
     val surfaceOverlay = Color(0x1A000000)    // 10% black
+    val surfaceIvory = Color(0xFFFAF7F1)      // Tarjetas de Inicio (surfaceIvory en iOS)
+    val accentGoldDark = Color(0xFFA68B4E)    // Etiquetas y afinidad (accentGoldDark en iOS)
 
     // MARK: - Text Colors
     val textPrimary = Color(0xFF000000)

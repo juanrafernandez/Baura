@@ -136,9 +136,12 @@ class DailyPerfumeStoreTest {
         store.pin(DailyPerfumeStore.PinnedPick("p1", "x"), "u1", day(8))
         store.addReaction("u1", day(8))
         assertThat(store.reactions("u2", day(8))).isEqualTo(0)
+        store.hasConfirmedDismiss = true
         store.clearAll()
         assertThat(store.reactions("u1", day(8))).isEqualTo(0)
         assertThat(store.pinnedPick("u1", day(8))).isNull()
+        // El aviso de "No es para mí" no se repite tras cerrar sesión, como @AppStorage en iOS
+        assertThat(store.hasConfirmedDismiss).isTrue()
     }
 }
 

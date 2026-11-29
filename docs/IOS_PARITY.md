@@ -70,7 +70,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 
 ## P1 — Funciones nuevas
 
-1. **Inicio rediseñado:**
+1. **Inicio rediseñado** — hecho (ramas `feature/p1.1a-daily-perfume-logic` y `feature/p1.1b-home-screen`). Android: `domain/home/` (`DailyPerfumePicker`, `DailyPerfumeStore`, `HomeHighlights`, `HomeContentBuilder`) y `HomeScreen`/`HomeDailyComponents`. Falta el botón flotante de búsqueda, que llega con P1.2. Diferencia: la foto se funde con un marfil liso (sin el foco blanco de iOS), porque Compose no tiene `.blendMode(.multiply)` sobre lo que hay detrás.
    - Perfume del día elegido entre los perfiles del usuario, con reacciones rápidas.
    - Segunda fila con un perfume de la lista de deseos y una novedad (sin repetir el del día).
    - Portada para usuarios sin perfil.

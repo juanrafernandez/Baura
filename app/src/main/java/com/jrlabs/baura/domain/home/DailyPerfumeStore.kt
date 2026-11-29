@@ -57,10 +57,16 @@ class DailyPerfumeStore internal constructor(private val prefs: SharedPreference
             .apply()
     }
 
-    /** Borra el estado de todas las cuentas (al cerrar sesión) */
+    /** Borra el estado de todas las cuentas (al cerrar sesión). El aviso de "No es para mí" ya visto se mantiene */
     fun clearAll() {
-        prefs.edit().clear().apply()
+        val confirmed = hasConfirmedDismiss
+        prefs.edit().clear().putBoolean(CONFIRMED_DISMISS, confirmed).apply()
     }
+
+    /** El primer "No es para mí" pide confirmación; después ya no (`hasConfirmedDailyDismiss` en iOS) */
+    var hasConfirmedDismiss: Boolean
+        get() = prefs.getBoolean(CONFIRMED_DISMISS, false)
+        set(value) = prefs.edit().putBoolean(CONFIRMED_DISMISS, value).apply()
 
     private fun saveReactions(count: Int, userId: String, today: LocalDate): Int {
         prefs.edit()
@@ -80,5 +86,6 @@ class DailyPerfumeStore internal constructor(private val prefs: SharedPreference
         private const val PICK_DAY = "dailyPerfumePick_day_"
         private const val PICK_PROFILE = "dailyPerfumePick_profile_"
         private const val PICK_PERFUME = "dailyPerfumePick_perfume_"
+        private const val CONFIRMED_DISMISS = "hasConfirmedDailyDismiss"
     }
 }
