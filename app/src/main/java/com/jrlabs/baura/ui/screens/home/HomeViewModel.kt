@@ -54,8 +54,19 @@ class HomeViewModel @Inject constructor(
     private val recommendationUpdateService: RecommendationUpdateService,
     private val auth: FirebaseAuth,
     private val dailyStore: DailyPerfumeStore,
-    private val notesService: NotesService
+    private val notesService: NotesService,
+    private val recentPerfumesStore: com.jrlabs.baura.domain.search.RecentPerfumesStore,
+    private val searchIndex: com.jrlabs.baura.domain.search.PerfumeSearchIndex
 ) : ViewModel() {
+
+    /** El consejo del botón de búsqueda, solo la primera vez */
+    private val _showSearchTip = MutableStateFlow(!recentPerfumesStore.hasSeenSearchTip)
+    val showSearchTip: StateFlow<Boolean> = _showSearchTip.asStateFlow()
+
+    fun onSearchTipSeen() {
+        recentPerfumesStore.hasSeenSearchTip = true
+        _showSearchTip.value = false
+    }
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -147,6 +158,8 @@ class HomeViewModel @Inject constructor(
                 metadataByKey = allMetadata.associateBy { it.key }
                 catalog = allMetadata
                 metadataCacheLoaded = true
+                // La búsqueda rápida se abre al instante: el buscador se prepara ya, en segundo plano
+                viewModelScope.launch { searchIndex.matcher() }
                 AppLogger.debug("HomeViewModel", "Pre-loaded ${allMetadata.size} perfumes into memory cache")
             }
 
