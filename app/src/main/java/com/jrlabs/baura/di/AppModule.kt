@@ -9,6 +9,7 @@ import com.jrlabs.baura.data.local.CacheManager
 import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.local.OnboardingManager
 import com.jrlabs.baura.data.remote.AuthService
+import com.jrlabs.baura.data.local.SharedPrefsEmailVerifiedMarks
 import com.jrlabs.baura.data.remote.PerfumeService
 import com.jrlabs.baura.data.remote.AppStartupService
 import com.jrlabs.baura.data.remote.FirestoreCatalogRemoteSource
@@ -89,9 +90,10 @@ object AppModule {
     fun provideAuthService(
         auth: FirebaseAuth,
         firestore: FirebaseFirestore,
-        similarityOpinionService: SimilarityOpinionService
+        similarityOpinionService: SimilarityOpinionService,
+        emailVerifiedMarks: SharedPrefsEmailVerifiedMarks
     ): AuthService {
-        return AuthService(auth, firestore, similarityOpinionService)
+        return AuthService(auth, firestore, similarityOpinionService, emailVerifiedMarks)
     }
 
     @Provides

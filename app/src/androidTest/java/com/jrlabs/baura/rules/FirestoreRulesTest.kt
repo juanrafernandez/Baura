@@ -9,6 +9,7 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.jrlabs.baura.data.local.CacheManager
+import com.jrlabs.baura.data.local.EmailVerifiedMarks
 import com.jrlabs.baura.data.model.CommunitySimilarity
 import com.jrlabs.baura.data.model.RecommendedPerfume
 import com.jrlabs.baura.data.model.TriedPerfume
@@ -31,6 +32,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.URL
 import java.util.Date
 import java.util.UUID
 
@@ -50,7 +52,13 @@ class FirestoreRulesTest {
     private lateinit var context: Context
     private lateinit var email: String
 
-    private fun authService() = AuthService(auth, firestore, SimilarityOpinionService(firestore, auth))
+    private val marks = object : EmailVerifiedMarks {
+        val marked = mutableSetOf<String>()
+        override fun isMarked(userId: String) = userId in marked
+        override fun mark(userId: String) { marked += userId }
+    }
+
+    private fun authService() = AuthService(auth, firestore, SimilarityOpinionService(firestore, auth), marks)
 
     @Before
     fun setUp() = runBlocking {
@@ -269,6 +277,43 @@ class FirestoreRulesTest {
         assertThat(json["similarityOpinions"]!!.jsonArray).hasSize(1)
         assertThat(json["olfactiveProfiles"]!!.jsonArray).isEmpty()
     }
+
+    @Test
+    fun emailVerification_sentAtSignUp_thenMarkedOnceConfirmed() = runBlocking {
+        val service = authService()
+        // El alta ya envió el correo: el emulador de Auth guarda el enlace
+        val link = verificationLinkFor(email)
+        assertThat(link).isNotNull()
+        assertThat(service.refreshEmailVerificationPending()).isTrue()
+
+        // Abrir el enlace confirma el email, como al pulsarlo en el correo
+        URL(link).openStream().use { it.readBytes() }
+
+        assertThat(service.refreshEmailVerificationPending()).isFalse()
+        val doc = firestore.collection("users").document(uid).get().await()
+        assertThat(doc.getBoolean("emailVerified")).isTrue()
+        assertThat(marks.isMarked(uid)).isTrue()
+    }
+
+    @Test
+    fun emailVerification_canBeResent() = runBlocking {
+        authService().sendEmailVerification().assertOk()
+        assertThat(verificationLinks(email)).hasSize(2)
+    }
+
+    /** Enlaces de confirmación que el emulador de Auth ha "enviado" a ese email. */
+    private fun verificationLinks(email: String): List<String> {
+        val body = URL("http://$HOST:9099/emulator/v1/projects/$PROJECT_ID/oobCodes").readText()
+        val codes = Json.parseToJsonElement(body).jsonObject["oobCodes"]!!.jsonArray.map { it.jsonObject }
+        return codes.filter {
+            it["email"]!!.jsonPrimitive.content == email && it["requestType"]!!.jsonPrimitive.content == "VERIFY_EMAIL"
+        }.map {
+            // El emulador genera el enlace con 127.0.0.1, que desde Android es el host 10.0.2.2
+            it["oobLink"]!!.jsonPrimitive.content.replace("127.0.0.1", HOST).replace("localhost", HOST)
+        }
+    }
+
+    private fun verificationLinkFor(email: String) = verificationLinks(email).lastOrNull()
 
     // Controles: si estas escrituras pasaran, el emulador no estaría aplicando las reglas
     @Test

@@ -29,6 +29,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.material.icons.filled.MarkEmailUnread
 import com.jrlabs.baura.R
 import com.jrlabs.baura.ui.screens.auth.LegalLinks
 import com.jrlabs.baura.ui.theme.*
@@ -58,6 +61,9 @@ fun SettingsScreen(
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showClearCacheResultDialog by remember { mutableStateOf(false) }
+
+    // Al abrir Ajustes y al volver de abrir el enlace del correo, el aviso se actualiza
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshEmailVerification() }
 
     Box(
         modifier = Modifier
@@ -99,6 +105,16 @@ fun SettingsScreen(
                     title = "Mi Cuenta",
                     footer = "Gestiona tu información personal"
                 ) {
+                    if (uiState.isEmailVerificationPending) {
+                        SettingsRow(
+                            icon = Icons.Default.MarkEmailUnread,
+                            iconColor = Color(0xFFFF9500),
+                            title = "Confirma tu email",
+                            subtitle = "Toca para reenviar el enlace. Tus valoraciones cuentan al confirmarlo",
+                            onClick = { viewModel.resendVerificationEmail() }
+                        )
+                        HorizontalDivider(color = AppColors.dividerSecondary.copy(alpha = 0.5f))
+                    }
                     SettingsRow(
                         icon = Icons.Default.Person,
                         iconColor = Color(0xFF007AFF),
@@ -253,6 +269,17 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(AppSpacing.spacing32))
             }
         }
+    }
+
+    uiState.verificationEmailMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { viewModel.clearVerificationEmailMessage() },
+            title = { Text("Confirma tu email") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.clearVerificationEmailMessage() }) { Text("OK") }
+            }
+        )
     }
 
     // Sign out confirmation dialog
