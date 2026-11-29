@@ -29,8 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import com.jrlabs.baura.R
 import com.jrlabs.baura.ui.screens.auth.LegalLinks
@@ -62,8 +60,8 @@ fun SettingsScreen(
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showClearCacheResultDialog by remember { mutableStateOf(false) }
 
-    // Al abrir Ajustes y al volver de abrir el enlace del correo, el aviso se actualiza
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshEmailVerification() }
+    // Al abrir Ajustes. Al volver a la app lo comprueba BauraNavHost y el aviso se actualiza sin salir de aquí
+    LaunchedEffect(Unit) { viewModel.refreshEmailVerification() }
 
     Box(
         modifier = Modifier

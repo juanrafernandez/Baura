@@ -41,6 +41,9 @@ import com.jrlabs.baura.ui.screens.settings.EditProfileScreen
 import com.jrlabs.baura.ui.screens.splash.AnimatedSplashScreen
 import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.remote.AppStartupService
+import com.jrlabs.baura.data.remote.EmailVerificationMonitor
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.foundation.background
 import com.jrlabs.baura.ui.theme.AppColors
 import com.jrlabs.baura.utils.AppLogger
@@ -89,6 +92,7 @@ fun BauraNavHost(
     launchCoordinator: AppLaunchCoordinator,
     metadataIndexManager: MetadataIndexManager,
     appStartupService: AppStartupService,
+    emailVerificationMonitor: EmailVerificationMonitor,
     pendingDeepLink: DeepLinkHandler.DeepLinkDestination? = null,
     onDeepLinkHandled: () -> Unit = {}
 ) {
@@ -135,9 +139,20 @@ fun BauraNavHost(
             appStartupService.clearUserCache(previous)
         }
         lastUserId = userId
+        // El aviso de email pendiente es de cada usuario
+        emailVerificationMonitor.reset()
         if (userId != null) {
             appStartupService.onUserAuthenticated(userId)
+            // Al arrancar con sesión y tras cada login: si el email ya está confirmado se anota,
+            // para que sus votos cuenten aunque no vuelva a abrir Ajustes (iOS PR #22)
+            emailVerificationMonitor.requestRefresh()
         }
+    }
+
+    // Al volver a la app (p. ej. tras abrir el enlace del correo): votos y aviso de Ajustes al día.
+    // El ON_START del arranque coincide con el del login y el monitor no repite la comprobación en curso
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (authViewModel.authState.value.isAuthenticated) emailVerificationMonitor.requestRefresh()
     }
 
     // Show content based on launch phase

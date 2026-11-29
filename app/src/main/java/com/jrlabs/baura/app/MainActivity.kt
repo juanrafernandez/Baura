@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var deepLinkHandler: DeepLinkHandler
 
+    @Inject
+    lateinit var emailVerificationMonitor: com.jrlabs.baura.data.remote.EmailVerificationMonitor
+
     // Track pending deep link to process after app is ready
     private var pendingDeepLink by mutableStateOf<DeepLinkHandler.DeepLinkDestination?>(null)
 
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity() {
                         launchCoordinator = launchCoordinator,
                         metadataIndexManager = metadataIndexManager,
                         appStartupService = appStartupService,
+                        emailVerificationMonitor = emailVerificationMonitor,
                         pendingDeepLink = pendingDeepLink,
                         onDeepLinkHandled = { pendingDeepLink = null }
                     )

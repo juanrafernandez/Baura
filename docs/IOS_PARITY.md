@@ -50,7 +50,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - Referencias en iOS: `Services/AuthService.swift`, `Views/SettingsTab/Components/AccountManagementView.swift`, PR #14.
 
 ### P0.6 Verificación de email — hecho (rama `feature/p0.6-email-verification`)
-- Hecho en Android: `AuthService.sendEmailVerification/refreshEmailVerificationPending`. Al ver el email confirmado escribe `emailVerified: true` en `users/{uid}` una vez por instalación; la función `markVotesAfterEmailVerified` empieza entonces a contar sus votos. La fila de Ajustes se refresca al abrir la pantalla y al volver a la app.
+- Hecho en Android: `AuthService.sendEmailVerification/refreshEmailVerificationPending`. Al ver el email confirmado escribe `emailVerified: true` en `users/{uid}` una vez por instalación; la función `markVotesAfterEmailVerified` empieza entonces a contar sus votos. La comprobación la hace `EmailVerificationMonitor` al arrancar con sesión, tras cada login y al volver a la app (`BauraNavHost`), no solo en Ajustes, como en iOS PR #22: así se anota aunque el usuario no vuelva a Ajustes. Ajustes comprueba al abrirse y su aviso sigue al monitor.
 - Al registrarse se envía el correo de verificación, sin bloquear el registro.
 - En Ajustes aparece la fila "Confirma tu email" con un botón para reenviarlo.
 - Cuando el email queda verificado, se escribe una sola vez `emailVerified: true` en `users/{uid}`.
