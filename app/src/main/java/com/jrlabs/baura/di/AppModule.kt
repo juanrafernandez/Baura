@@ -208,9 +208,9 @@ object AppModule {
     fun provideRecommendationUpdateService(
         auth: FirebaseAuth,
         firestore: FirebaseFirestore,
-        cacheManager: CacheManager
+        metadataIndexManager: MetadataIndexManager
     ): RecommendationUpdateService {
-        return RecommendationUpdateService(auth, firestore, cacheManager)
+        return RecommendationUpdateService(auth, firestore, metadataIndexManager)
     }
 
     // MARK: - Repositories

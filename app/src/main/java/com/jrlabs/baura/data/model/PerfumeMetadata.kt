@@ -66,7 +66,8 @@ data class PerfumeMetadata(
     // Timestamp for incremental sync
     @get:PropertyName("updatedAt")
     @set:PropertyName("updatedAt")
-    @kotlinx.serialization.Transient
+    // Se guarda en la caché local: sin él, el recálculo incremental de recomendaciones no funciona
+    @kotlinx.serialization.Serializable(with = com.jrlabs.baura.data.model.serialization.TimestampSerializer::class)
     var updatedAt: Timestamp? = null
 ) {
     /**

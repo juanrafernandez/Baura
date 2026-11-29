@@ -10,11 +10,13 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.jrlabs.baura.data.local.CacheManager
 import com.jrlabs.baura.data.local.EmailVerifiedMarks
+import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.model.CommunitySimilarity
 import com.jrlabs.baura.data.model.RecommendedPerfume
 import com.jrlabs.baura.data.model.TriedPerfume
 import com.jrlabs.baura.data.model.UnifiedProfile
 import com.jrlabs.baura.data.remote.AuthService
+import com.jrlabs.baura.data.remote.FirestoreCatalogRemoteSource
 import com.jrlabs.baura.data.remote.ProfileService
 import com.jrlabs.baura.data.remote.RecommendationUpdateService
 import com.jrlabs.baura.data.remote.RequiresRecentLoginException
@@ -156,7 +158,7 @@ class FirestoreRulesTest {
         profiles.updateRecommendations(id, listOf(RecommendedPerfume(perfumeId = "dior_sauvage", matchPercentage = 90.0))).assertOk()
         profiles.markRecommendationsUpdated(id).assertOk()
 
-        val recommendations = RecommendationUpdateService(auth, firestore, CacheManager(context))
+        val recommendations = recommendationUpdateService()
         recommendations.saveUpdatedRecommendations(
             id,
             RecommendationUpdateService.UpdateResult(
@@ -170,6 +172,37 @@ class FirestoreRulesTest {
 
         profiles.deleteProfile(id).assertOk()
     }
+
+    /** Sin cambios en el catálogo solo se guarda la fecha: las recomendaciones no se reescriben (P0.7) */
+    @Test
+    fun recommendations_checkedWritesOnlyTheDate() = runBlocking {
+        val profiles = ProfileService(auth, firestore, CacheManager(context))
+        val id = profiles.createProfile(
+            UnifiedProfile(name = "Mi perfil", profileType = "personal", primaryFamily = "woody")
+        ).getOrThrow()
+        val recommendations = recommendationUpdateService()
+        val saved = listOf(RecommendedPerfume(perfumeId = "dior_sauvage", matchPercentage = 90.0))
+        recommendations.saveUpdatedRecommendations(
+            id,
+            RecommendationUpdateService.UpdateResult(saved, Date(1_790_000_000_000L), 1, 1, 0)
+        ).assertOk()
+        val doc = firestore.collection("users").document(uid).collection("profiles").document(id)
+        val before = doc.get().await()
+
+        val checkedAt = Date(1_790_000_600_000L)
+        recommendations.markRecommendationsChecked(id, checkedAt).assertOk()
+
+        val after = doc.get().await()
+        assertThat(after.getTimestamp("recommendationsUpdatedAt")!!.toDate()).isEqualTo(checkedAt)
+        assertThat(after.get("recommendedPerfumes")).isEqualTo(before.get("recommendedPerfumes"))
+        assertThat(after.getTimestamp("updatedDate")).isEqualTo(before.getTimestamp("updatedDate"))
+    }
+
+    private fun recommendationUpdateService() = RecommendationUpdateService(
+        auth,
+        firestore,
+        MetadataIndexManager(CacheManager(context), FirestoreCatalogRemoteSource(firestore))
+    )
 
     @Test
     fun giftProfile_create() = runBlocking {

@@ -57,7 +57,11 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - **Solo los votos de cuentas confirmadas cuentan en las valoraciones públicas** (Cloud Functions, `functions/verified.js`).
 - Referencias en iOS: `AuthService.sendEmailVerification()`, `refreshEmailVerificationPending()`, PR #13.
 
-### P0.7 No reescribir las recomendaciones en cada arranque
+### P0.7 No reescribir las recomendaciones en cada arranque — hecho (rama `feature/p0.7-recommendations-refresh`)
+- Hecho en Android: `RecommendationUpdateService.needsUpdate` compara con `MetadataIndexManager.latestCatalogChange()` (cursor del servidor; sin cursor, el `updatedAt` más reciente en memoria) en vez de con la hora del último sync, que avanzaba en cada arranque. Sin perfumes cambiados, `HomeViewModel` llama a `markRecommendationsChecked`, que solo escribe `recommendationsUpdatedAt`.
+- La fecha guardada es `max(ahora, último updatedAt del catálogo, fecha anterior)`: no retrocede aunque el reloj del móvil vaya atrasado.
+- `PerfumeMetadata.updatedAt` y `UnifiedProfile.recommendationsUpdatedAt` eran `@Transient` y la caché local los perdía: con el índice leído de disco ningún perfume tenía fecha (el incremental nunca encontraba cambios) y los perfiles leídos de la caché parecían no calculados y se reescribían en cada arranque. Ahora se guardan con `TimestampSerializer`. Las cachés anteriores cargan igual, sin la fecha, hasta la siguiente descarga completa.
+- Diferencia con iOS: quitar un perfume que ya no pasa el filtro también cuenta como cambio (`perfumesRemoved`). En iOS `hasChanges` no lo cuenta y esa baja no llega a guardarse.
 - iOS solo recalcula si el catálogo ha cambiado después de `recommendationsUpdatedAt`.
 - Si no ha cambiado, solo actualiza esa fecha.
 - Referencias en iOS: `Services/Recommendation/RecommendationUpdateService.swift`, `ProfileService.markRecommendationsChecked`, PR #15.

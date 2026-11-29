@@ -306,7 +306,13 @@ class HomeViewModel @Inject constructor(
                     AppLogger.error("HomeViewModel", "Failed to save updated recommendations", saveResult.exceptionOrNull())
                 }
             } else {
-                AppLogger.debug("HomeViewModel", "No changes for profile '${profile.name}', skipping save")
+                // Sin cambios: solo la fecha, sin reescribir todas las recomendaciones
+                recommendationUpdateService.markRecommendationsChecked(profileId, result.updatedAt)
+                withContext(Dispatchers.Main) {
+                    _uiState.update { state ->
+                        state.copy(profilesNeedingUpdate = state.profilesNeedingUpdate.filter { it != profileId })
+                    }
+                }
             }
 
         } catch (e: Exception) {
