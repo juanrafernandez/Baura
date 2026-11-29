@@ -18,7 +18,9 @@ data class SimilarityResult(
     val characteristicsScore: Double,
     val crossLayerBonus: Double,
     val perfumistBonus: Double,
-    val signaturePenalty: Double
+    val signaturePenalty: Double,
+    /** Misma pirámide declarada (clones): lo dice la ficha, no garantiza que huelan igual */
+    val sameNotes: Boolean = false
 )
 
 /**
@@ -26,7 +28,7 @@ data class SimilarityResult(
  *
  * EXACT PORT from iOS UnifiedRecommendationEngine.calculateSimilarityScore()
  *
- * Algorithm (max ~115 points before penalty):
+ * Algorithm (max 120 points; the score is scaled to 0-100 over that maximum):
  * 1. Base notes: 35 points
  * 2. Heart notes: 25 points
  * 3. Top notes: 15 points
@@ -41,8 +43,21 @@ data class SimilarityResult(
 class SimilarityCalculator @Inject constructor() {
 
     companion object {
-        // Minimum threshold to show results (same as iOS: score >= 40.0)
-        const val MINIMUM_MATCH_THRESHOLD = 40.0
+        /**
+         * Suma máxima de los pesos (35+25+15+15+10+10+5 y +5 de mismo perfumista). El score se escala a 0-100
+         * con ella: antes la suma podía llegar a 120 y se recortaba a 100, así que perfumes distintos salían al 100%
+         */
+        const val MAX_RAW_SCORE = 120.0
+
+        /** Umbral para considerar "similar" (era 40 sobre la escala sin normalizar: 40 × 100/120), como iOS */
+        const val MINIMUM_MATCH_THRESHOLD = 33.0
+
+        /**
+         * Peso de las notas de la referencia que tiene el candidato frente a las del candidato que tiene la
+         * referencia. Solo en un sentido, un candidato con todas las notas de la referencia y muchas más puntuaba
+         * como idéntico; del todo simétrico castigaría a los perfumes mejor documentados
+         */
+        private const val REFERENCE_COVERAGE_WEIGHT = 0.75
 
         // Related note match factor (same as iOS: relatedNoteMatchFactor = 0.6)
         private const val RELATED_NOTE_MATCH_FACTOR = 0.6
@@ -66,7 +81,7 @@ class SimilarityCalculator @Inject constructor() {
         excludeSameBrand: Boolean = false
     ): List<SimilarityResult> {
         return candidates
-            .filter { it.id != reference.id }
+            .filter { it.id != reference.id && it.key != reference.key }
             .filter { !excludeSameBrand || it.brand != reference.brand }
             .map { candidate -> calculateSimilarity(reference, candidate) }
             .filter { it.matchPercentage >= MINIMUM_MATCH_THRESHOLD }
@@ -96,7 +111,7 @@ class SimilarityCalculator @Inject constructor() {
         // ═══════════════════════════════════════════════════════════════
         var baseNotesScore = 0.0
         if (refBaseNotes.isNotEmpty() && candBaseNotes.isNotEmpty()) {
-            val baseMatchRatio = calculateNotesSimilarity(refBaseNotes, candBaseNotes)
+            val baseMatchRatio = blendedNotesSimilarity(refBaseNotes, candBaseNotes)
             baseNotesScore = 35.0 * baseMatchRatio
             totalScore += baseNotesScore
         }
@@ -107,7 +122,7 @@ class SimilarityCalculator @Inject constructor() {
         // ═══════════════════════════════════════════════════════════════
         var heartNotesScore = 0.0
         if (refHeartNotes.isNotEmpty() && candHeartNotes.isNotEmpty()) {
-            val heartMatchRatio = calculateNotesSimilarity(refHeartNotes, candHeartNotes)
+            val heartMatchRatio = blendedNotesSimilarity(refHeartNotes, candHeartNotes)
             heartNotesScore = 25.0 * heartMatchRatio
             totalScore += heartNotesScore
         }
@@ -118,7 +133,7 @@ class SimilarityCalculator @Inject constructor() {
         // ═══════════════════════════════════════════════════════════════
         var topNotesScore = 0.0
         if (refTopNotes.isNotEmpty() && candTopNotes.isNotEmpty()) {
-            val topMatchRatio = calculateNotesSimilarity(refTopNotes, candTopNotes)
+            val topMatchRatio = blendedNotesSimilarity(refTopNotes, candTopNotes)
             topNotesScore = 15.0 * topMatchRatio
             totalScore += topNotesScore
         }
@@ -162,7 +177,7 @@ class SimilarityCalculator @Inject constructor() {
         val allCandNotes = candBaseNotes.union(candHeartNotes).union(candTopNotes)
 
         if (allRefNotes.isNotEmpty() && allCandNotes.isNotEmpty()) {
-            val crossLayerMatchRatio = calculateNotesSimilarity(allRefNotes, allCandNotes)
+            val crossLayerMatchRatio = blendedNotesSimilarity(allRefNotes, allCandNotes)
             crossLayerBonus = 10.0 * crossLayerMatchRatio
             totalScore += crossLayerBonus
         }
@@ -218,8 +233,8 @@ class SimilarityCalculator @Inject constructor() {
             }
         }
 
-        // Ensure score is between 0 and 100 (iOS: max(0.0, min(totalScore, 100.0)))
-        val finalScore = maxOf(0.0, minOf(totalScore, 100.0))
+        // Escalar a 0-100 sobre la suma máxima posible y asegurar el rango (iOS)
+        val finalScore = maxOf(0.0, minOf(totalScore * 100.0 / MAX_RAW_SCORE, 100.0))
 
         return SimilarityResult(
             perfume = candidate,
@@ -232,8 +247,18 @@ class SimilarityCalculator @Inject constructor() {
             characteristicsScore = characteristicsScore,
             crossLayerBonus = crossLayerBonus,
             perfumistBonus = perfumistBonus,
-            signaturePenalty = signaturePenalty
+            signaturePenalty = signaturePenalty,
+            sameNotes = hasSameNotes(reference, candidate)
         )
+    }
+
+    /** Misma pirámide (salida, corazón y fondo) que el perfume de referencia, como `hasSameNotes` en iOS */
+    fun hasSameNotes(reference: Perfume, candidate: Perfume): Boolean {
+        fun layers(p: Perfume) = listOf(p.topNotes, p.heartNotes, p.baseNotes)
+            .map { notes -> notes.orEmpty().map { it.lowercase() }.toSet() }
+        val referenceLayers = layers(reference)
+        if (referenceLayers.all { it.isEmpty() }) return false
+        return referenceLayers == layers(candidate)
     }
 
     /**
@@ -244,6 +269,13 @@ class SimilarityCalculator @Inject constructor() {
      * - Same root (rosa vs rosa_damascena): 60% (0.6)
      * - No match: 0%
      */
+    /** Similitud de notas en los dos sentidos, ponderada por [REFERENCE_COVERAGE_WEIGHT] */
+    private fun blendedNotesSimilarity(referenceNotes: Set<String>, candidateNotes: Set<String>): Double {
+        val referenceCoverage = calculateNotesSimilarity(referenceNotes, candidateNotes)
+        val candidateCoverage = calculateNotesSimilarity(candidateNotes, referenceNotes)
+        return REFERENCE_COVERAGE_WEIGHT * referenceCoverage + (1 - REFERENCE_COVERAGE_WEIGHT) * candidateCoverage
+    }
+
     private fun calculateNotesSimilarity(referenceNotes: Set<String>, candidateNotes: Set<String>): Double {
         if (referenceNotes.isEmpty()) return 0.0
 

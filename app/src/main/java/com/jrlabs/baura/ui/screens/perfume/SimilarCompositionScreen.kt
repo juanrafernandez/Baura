@@ -682,6 +682,24 @@ private fun SimilarPerfumeItem(
                         )
                     }
                 }
+
+                // Misma pirámide declarada (clones): lo dice la ficha, no garantiza que huelan igual
+                if (result.sameNotes) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF34C759).copy(alpha = 0.12f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.similar_same_notes),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF248A3D)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -717,10 +735,11 @@ private fun getPriceSymbol(price: String?): String {
 
 @Composable
 private fun MatchPercentageBadge(percentage: Double) {
+    // Escala del score normalizado, como iOS (antes 80 y 60 sobre una suma que se recortaba a 100)
     val color = when {
-        percentage >= 80 -> Color(0xFF4CAF50) // Green
-        percentage >= 60 -> Color(0xFFFFA726) // Orange
-        else -> Color(0xFF9E9E9E) // Gray
+        percentage >= 67 -> Color(0xFF34C759) // Verde
+        percentage >= 50 -> AppColors.brandAccent
+        else -> AppColors.textSecondary
     }
 
     Column(
