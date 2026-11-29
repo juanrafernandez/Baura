@@ -49,7 +49,8 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - **Enlaces a términos y privacidad en el registro.** La política está en la web: https://baura.app (componente `PrivacyPolicy`).
 - Referencias en iOS: `Services/AuthService.swift`, `Views/SettingsTab/Components/AccountManagementView.swift`, PR #14.
 
-### P0.6 Verificación de email
+### P0.6 Verificación de email — hecho (rama `feature/p0.6-email-verification`)
+- Hecho en Android: `AuthService.sendEmailVerification/refreshEmailVerificationPending`. Al ver el email confirmado escribe `emailVerified: true` en `users/{uid}` una vez por instalación; la función `markVotesAfterEmailVerified` empieza entonces a contar sus votos. La fila de Ajustes se refresca al abrir la pantalla y al volver a la app.
 - Al registrarse se envía el correo de verificación, sin bloquear el registro.
 - En Ajustes aparece la fila "Confirma tu email" con un botón para reenviarlo.
 - Cuando el email queda verificado, se escribe una sola vez `emailVerified: true` en `users/{uid}`.
@@ -115,7 +116,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 2. Con el `Pixel_7` arrancado: `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jrlabs.baura.rules.FirestoreRulesTest`
 3. Si se añade una escritura nueva, añadirla a ese test.
 
-El mismo test cubre el borrado de cuenta (votos retirados, login no reciente, reautenticación) y la exportación (P0.5). No borres las cuentas `baura.uitest*` de producción para probarlo.
+El mismo test cubre la verificación de email (P0.6), confirmando el enlace con la API del emulador de Auth, y el borrado de cuenta (votos retirados, login no reciente, reautenticación) y la exportación (P0.5). No borres las cuentas `baura.uitest*` de producción para probarlo.
 
 Si la build falla por un fichero "`... 2.kt`" o "`... 3.kt`" en `app/src`, son copias de iCloud sin seguimiento en git: muévelas fuera del repo.
 

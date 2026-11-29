@@ -9,7 +9,9 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.FirebaseFirestore
+import com.jrlabs.baura.data.local.EmailVerifiedMarks
 import com.jrlabs.baura.data.model.User
+import com.google.firebase.firestore.SetOptions
 import com.jrlabs.baura.utils.AppLogger
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +29,8 @@ import javax.inject.Singleton
 class AuthService @Inject constructor(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    private val similarityOpinionService: SimilarityOpinionService
+    private val similarityOpinionService: SimilarityOpinionService,
+    private val emailVerifiedMarks: EmailVerifiedMarks
 ) {
     /** Reloj inyectable para los tests. */
     internal var now: () -> Long = System::currentTimeMillis
@@ -94,6 +97,11 @@ class AuthService @Inject constructor(
             result.user?.let { firebaseUser ->
                 // Create user document in Firestore
                 createUserDocument(firebaseUser.uid, email, displayName)
+                // Confirmación del email: no bloquea el alta, pero hasta confirmarlo sus votos no cuentan
+                // en la ficha pública (functions/verified.js). Si falla, se puede reenviar desde Ajustes
+                sendEmailVerification().onFailure {
+                    AppLogger.Auth.error("Could not send verification email", it)
+                }
                 AppLogger.Auth.loginSuccess(firebaseUser.uid)
                 Result.success(firebaseUser)
             } ?: Result.failure(Exception("No user returned"))
@@ -113,6 +121,51 @@ class AuthService @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    // MARK: - Email Verification
+
+    /** Envía (o reenvía) el correo de confirmación, en el idioma de la app. */
+    suspend fun sendEmailVerification(): Result<Unit> {
+        val user = currentUser ?: return Result.failure(Exception("No hay usuario autenticado"))
+        return try {
+            auth.useAppLanguage()
+            user.sendEmailVerification().await()
+            AppLogger.Auth.info("Verification email sent")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            AppLogger.Auth.error("Error sending verification email", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * true si es una cuenta de email sin confirmar (Ajustes lo avisa). Google ya confirma el email.
+     * Al ver la cuenta confirmada escribe `emailVerified: true` en users/{uid} una vez por instalación,
+     * para que el servidor empiece a contar sus votos (como refreshEmailVerificationPending en iOS).
+     */
+    suspend fun refreshEmailVerificationPending(): Boolean {
+        val user = currentUser ?: return false
+        if (user.providerData.none { it.providerId == AccountDeletionPolicy.PROVIDER_PASSWORD }) return false
+        try {
+            user.reload().await()
+        } catch (e: Exception) {
+            AppLogger.Auth.error("Could not reload user to check email verification", e)
+        }
+        val current = currentUser ?: return false
+        if (!current.isEmailVerified) return true
+
+        if (!emailVerifiedMarks.isMarked(current.uid)) {
+            try {
+                firestore.collection(COLLECTION_USERS).document(current.uid)
+                    .set(mapOf("emailVerified" to true), SetOptions.merge()).await()
+                emailVerifiedMarks.mark(current.uid)
+                AppLogger.Auth.info("Marked email as verified for: ${current.uid}")
+            } catch (e: Exception) {
+                AppLogger.Auth.error("Could not mark email as verified", e)
+            }
+        }
+        return false
     }
 
     // MARK: - Google Sign-In

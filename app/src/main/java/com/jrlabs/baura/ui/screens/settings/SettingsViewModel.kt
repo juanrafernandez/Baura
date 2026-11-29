@@ -136,6 +136,29 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Comprueba si falta confirmar el email (al abrir Ajustes y al volver a la app, como en iOS). */
+    fun refreshEmailVerification() {
+        viewModelScope.launch {
+            val pending = authService.refreshEmailVerificationPending()
+            _uiState.update { it.copy(isEmailVerificationPending = pending) }
+        }
+    }
+
+    fun resendVerificationEmail() {
+        viewModelScope.launch {
+            val message = if (authService.sendEmailVerification().isSuccess) {
+                "Te hemos enviado un enlace nuevo. Revisa también la carpeta de spam."
+            } else {
+                "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos."
+            }
+            _uiState.update { it.copy(verificationEmailMessage = message) }
+        }
+    }
+
+    fun clearVerificationEmailMessage() {
+        _uiState.update { it.copy(verificationEmailMessage = null) }
+    }
+
     fun signOut() {
         authService.signOut()
     }
@@ -184,5 +207,8 @@ data class SettingsUiState(
     val profilesCount: Int = 0,
     // Cache state
     val lastSyncTime: String = "No sincronizado",
-    val isClearingCache: Boolean = false
+    val isClearingCache: Boolean = false,
+    // Cuenta de email sin confirmar
+    val isEmailVerificationPending: Boolean = false,
+    val verificationEmailMessage: String? = null
 )
