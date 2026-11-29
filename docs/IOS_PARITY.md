@@ -61,10 +61,20 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 - Hecho en Android: `RecommendationUpdateService.needsUpdate` compara con `MetadataIndexManager.latestCatalogChange()` (cursor del servidor; sin cursor, el `updatedAt` más reciente en memoria) en vez de con la hora del último sync, que avanzaba en cada arranque. Sin perfumes cambiados, `HomeViewModel` llama a `markRecommendationsChecked`, que solo escribe `recommendationsUpdatedAt`.
 - La fecha guardada es `max(ahora, último updatedAt del catálogo, fecha anterior)`: no retrocede aunque el reloj del móvil vaya atrasado.
 - `PerfumeMetadata.updatedAt` y `UnifiedProfile.recommendationsUpdatedAt` eran `@Transient` y la caché local los perdía: con el índice leído de disco ningún perfume tenía fecha (el incremental nunca encontraba cambios) y los perfiles leídos de la caché parecían no calculados y se reescribían en cada arranque. Ahora se guardan con `TimestampSerializer`. Las cachés anteriores cargan igual, sin la fecha, hasta la siguiente descarga completa.
-- Diferencia con iOS: quitar un perfume que ya no pasa el filtro también cuenta como cambio (`perfumesRemoved`). En iOS `hasChanges` no lo cuenta y esa baja no llega a guardarse.
+- Quitar un perfume que ya no pasa el filtro también cuenta como cambio (`perfumesRemoved`) y la lista sin él se guarda. Igual que iOS desde su PR #23.
 - iOS solo recalcula si el catálogo ha cambiado después de `recommendationsUpdatedAt`.
 - Si no ha cambiado, solo actualiza esa fecha.
 - Referencias en iOS: `Services/Recommendation/RecommendationUpdateService.swift`, `ProfileService.markRecommendationsChecked`, PR #15.
+
+---
+
+## Mejoras pendientes (no urgentes)
+
+Encontradas en las revisiones de P0:
+- **Android:** `MetadataIndexManager.hasCachedIndex()` lee el catálogo entero de disco solo para saber si existe.
+- **Las dos apps:** si falla la retirada de un voto de similitud, no se puede borrar la cuenta. Quizá convenga borrarla igualmente y retirar el voto más tarde.
+- **Las dos apps:** si el reloj del móvil va adelantado, las recomendaciones pueden tardar en recalcularse (la fecha guardada queda en el futuro). Usar la hora del servidor lo evitaría.
+- **Android:** volver a iniciar sesión con Google antes de borrar la cuenta está sin probar a mano, porque el emulador no tiene cuenta de Google.
 
 ---
 
