@@ -26,6 +26,8 @@ ksp = "2.0.21-1.0.28"
 
 # Coil for image loading (equivalent to Kingfisher)
 coil = "2.7.0"
+camerax = "1.4.1"
+mlkitTextRecognition = "16.0.1"
 
 # Google Sign-In
 googleAuth = "21.3.0"
@@ -101,6 +103,10 @@ hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-com
 
 # Coil (Image loading - equivalent to Kingfisher in iOS)
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 
 # Google Sign-In
 google-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "googleAuth" }

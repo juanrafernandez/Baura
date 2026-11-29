@@ -132,6 +132,12 @@ dependencies {
     // Coil - Image Loading (equivalent to Kingfisher)
     implementation(libs.coil.compose)
 
+    // Cámara y reconocimiento de texto en el dispositivo (modelo incluido: sin red, como VisionKit en iOS)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mlkit.text.recognition)
+
     // Google Sign-In
     implementation(libs.google.auth)
     implementation(libs.credentials)
