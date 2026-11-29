@@ -23,7 +23,8 @@ class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val googleSignInHelper: GoogleSignInHelper,
     private val loginRateLimiter: LoginRateLimiter,
-    private val dailyPerfumeStore: com.jrlabs.baura.domain.home.DailyPerfumeStore
+    private val dailyPerfumeStore: com.jrlabs.baura.domain.home.DailyPerfumeStore,
+    private val recentPerfumesStore: com.jrlabs.baura.domain.search.RecentPerfumesStore
 ) : ViewModel() {
 
     // Initialize with SYNCHRONOUS check of current auth state (instant, no async wait)
@@ -216,6 +217,7 @@ class AuthViewModel @Inject constructor(
         authRepository.signOut()
         // El perfume del día fijado y las reacciones de hoy no pasan a la siguiente cuenta (como iOS)
         dailyPerfumeStore.clearAll()
+        recentPerfumesStore.clearAll()
     }
 
     fun clearError() {

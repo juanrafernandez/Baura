@@ -66,7 +66,7 @@ class PerfumeSearchMatcher(metadata: List<PerfumeMetadata>) {
 
     /** Perfumes cuyo nombre + marca contienen todas las palabras de la búsqueda, los mejor valorados primero */
     fun search(query: String, limit: Int = 30): List<PerfumeMetadata> {
-        val terms = normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val terms = normalize(query).split(WHITESPACE).filter { it.isNotEmpty() }
         if (terms.isEmpty()) return emptyList()
         return entries
             .filter { entry -> terms.all { entry.searchableText.contains(it) } }
@@ -162,6 +162,11 @@ class PerfumeSearchMatcher(metadata: List<PerfumeMetadata>) {
     }
 
     companion object {
+        // Compiladas una vez: con 17.000 perfumes, crearlas en cada llamada costaba segundos al montar el buscador
+        private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
+        private val COMBINING_MARKS = Regex("\\p{Mn}+")
+        private val WHITESPACE = Regex("\\s+")
+
         /** Nombres o marcas más cortos se encontrarían por casualidad dentro de otras palabras */
         private const val MINIMUM_COMPACT_LENGTH = 6
 
@@ -259,7 +264,7 @@ class PerfumeSearchMatcher(metadata: List<PerfumeMetadata>) {
 
         /** Separa por cualquier carácter que no sea letra o número ("N°5" → ["n", "5"]) */
         private fun tokens(text: String): List<String> =
-            normalize(text).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            normalize(text).split(NON_ALPHANUMERIC).filter { it.isNotEmpty() }
 
         /**
          * Palabras leídas por la cámara y, además, cada dos seguidas unidas: los diseños de caja
@@ -304,7 +309,7 @@ class PerfumeSearchMatcher(metadata: List<PerfumeMetadata>) {
         /** Minúsculas, sin tildes y sin apóstrofes ("L'Homme" → "lhomme") */
         fun normalize(text: String): String =
             Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
-                .replace(Regex("\\p{Mn}+"), "")
+                .replace(COMBINING_MARKS, "")
                 .replace("'", "")
                 .replace("’", "")
     }

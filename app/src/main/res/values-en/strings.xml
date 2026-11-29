@@ -337,4 +337,18 @@
     <string name="home_opinion_confirm">Add my opinion</string>
     <string name="home_opinion_later">Not now</string>
     <string name="home_match_explanation">Match with your profile %1$s: how well this perfume fits your taste, according to your olfactory test.</string>
+
+    <!-- Búsqueda rápida (P1.2) -->
+    <string name="search_field_hint">Name or brand</string>
+    <string name="search_scan_bottle">Scan bottle</string>
+    <string name="search_similar_hint">In each perfume\'s page you\'ll find similar perfumes.</string>
+    <string name="search_empty_title">Search by name or brand</string>
+    <string name="search_no_results_title">No perfumes found</string>
+    <string name="search_no_results_message">Check the spelling or try the brand.</string>
+    <string name="search_recent">RECENT</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_close">Close</string>
+    <string name="search_button">Search perfume</string>
+    <string name="search_tip_title">Find any perfume</string>
+    <string name="search_tip_message">Type its name or point the camera at the bottle to open its page.</string>
 </resources>

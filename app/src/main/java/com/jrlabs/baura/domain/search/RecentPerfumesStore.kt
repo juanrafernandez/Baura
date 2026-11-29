@@ -32,15 +32,22 @@ class RecentPerfumesStore internal constructor(private val prefs: SharedPreferen
         prefs.edit().remove(KEY_PREFIX + userId).apply()
     }
 
-    /** Borra los recientes de todas las cuentas (al cerrar sesión) */
+    /** Borra los recientes de todas las cuentas (al cerrar sesión). El consejo ya visto no vuelve a salir */
     fun clearAll() {
-        prefs.edit().clear().apply()
+        val seen = hasSeenSearchTip
+        prefs.edit().clear().putBoolean(SEARCH_TIP_SEEN, seen).apply()
     }
+
+    /** El consejo del botón de búsqueda solo se muestra la primera vez (TipKit en iOS) */
+    var hasSeenSearchTip: Boolean
+        get() = prefs.getBoolean(SEARCH_TIP_SEEN, false)
+        set(value) = prefs.edit().putBoolean(SEARCH_TIP_SEEN, value).apply()
 
     companion object {
         const val LIMIT = 10
         private const val PREFS_NAME = "recent_perfume_searches"
         private const val KEY_PREFIX = "recentPerfumeSearches_"
+        private const val SEARCH_TIP_SEEN = "hasSeenSearchTip"
         // Las keys del catálogo solo llevan letras, números y "_"
         private const val SEPARATOR = "\n"
     }

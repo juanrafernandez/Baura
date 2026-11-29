@@ -346,4 +346,18 @@
     <string name="home_opinion_confirm">Añadir mi opinión</string>
     <string name="home_opinion_later">Ahora no</string>
     <string name="home_match_explanation">Afinidad con tu perfil %1$s: cuánto encaja este perfume con tus gustos, según tu test olfativo.</string>
+
+    <!-- Búsqueda rápida (P1.2) -->
+    <string name="search_field_hint">Nombre o marca</string>
+    <string name="search_scan_bottle">Escanear frasco</string>
+    <string name="search_similar_hint">En la ficha de cada perfume encontrarás perfumes similares.</string>
+    <string name="search_empty_title">Busca por nombre o marca</string>
+    <string name="search_no_results_title">No se han encontrado perfumes</string>
+    <string name="search_no_results_message">Revisa cómo está escrito o prueba con la marca.</string>
+    <string name="search_recent">RECIENTES</string>
+    <string name="search_clear">Limpiar</string>
+    <string name="search_close">Cerrar</string>
+    <string name="search_button">Buscar perfume</string>
+    <string name="search_tip_title">Encuentra cualquier perfume</string>
+    <string name="search_tip_message">Escribe su nombre o apunta la cámara al frasco para abrir su ficha.</string>
 </resources>

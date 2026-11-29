@@ -28,6 +28,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.jrlabs.baura.R
 import com.jrlabs.baura.data.model.UnifiedProfile
 import com.jrlabs.baura.domain.home.DailyPerfumeStore
+import com.jrlabs.baura.ui.screens.search.PerfumeQuickSearchSheet
+import com.jrlabs.baura.ui.screens.search.PerfumeSearchButton
+import com.jrlabs.baura.ui.screens.search.PerfumeSearchTip
 import com.jrlabs.baura.ui.components.feedback.ShimmerBox
 import com.jrlabs.baura.ui.components.feedback.ShimmerCircle
 import com.jrlabs.baura.ui.components.feedback.ShimmerTextLine
@@ -53,6 +56,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val showSearchTip by viewModel.showSearchTip.collectAsState()
+    var isPresentingSearch by remember { mutableStateOf(false) }
 
     // Solo perfiles personales (sin los de regalo), por orden
     val personalProfiles = uiState.profiles
@@ -96,6 +101,23 @@ fun HomeScreen(
                 )
             }
 
+            // Búsqueda flotante abajo a la derecha, al alcance del pulgar
+            if (uiState.hasLoadedProfiles || personalProfiles.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (showSearchTip) {
+                        PerfumeSearchTip(onDismiss = viewModel::onSearchTipSeen)
+                    }
+                    PerfumeSearchButton(onClick = {
+                        viewModel.onSearchTipSeen()
+                        isPresentingSearch = true
+                    })
+                }
+            }
+
             uiState.pendingUndo?.let { undo ->
                 UndoToast(
                     message = stringResource(undo.messageRes),
@@ -107,6 +129,16 @@ fun HomeScreen(
     }
 
     HomeDialogs(uiState, viewModel)
+
+    if (isPresentingSearch) {
+        PerfumeQuickSearchSheet(
+            onDismiss = { isPresentingSearch = false },
+            onOpenPerfume = { metadata ->
+                isPresentingSearch = false
+                onNavigateToPerfumeDetail(metadata.key.ifEmpty { metadata.id })
+            }
+        )
+    }
 }
 
 @Composable
@@ -123,7 +155,8 @@ private fun HomeDailyContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = AppSpacing.screenHorizontal)
-            .padding(bottom = 32.dp),
+            // Espacio para que el botón flotante de búsqueda no tape el final
+            .padding(bottom = 32.dp + 80.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         GreetingSection(
