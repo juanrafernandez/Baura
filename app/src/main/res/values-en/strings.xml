@@ -351,4 +351,14 @@
     <string name="search_button">Search perfume</string>
     <string name="search_tip_title">Find any perfume</string>
     <string name="search_tip_message">Type its name or point the camera at the bottle to open its page.</string>
+
+    <!-- Escáner de frascos (P1.2) -->
+    <string name="scanner_not_identified">Not identified yet</string>
+    <string name="scanner_point_name">Point at the perfume name</string>
+    <string name="scanner_point_name_brand">Point at the name and the brand</string>
+    <string name="scanner_bottle_or_box">On the bottle or the box</string>
+    <string name="scanner_type_it">Type it</string>
+    <string name="scanner_which_one">WHICH ONE IS IT?</string>
+    <string name="scanner_permission_message">Allow camera access in Settings to search perfumes by pointing at the bottle.</string>
+    <string name="scanner_open_settings">Open Settings</string>
 </resources>

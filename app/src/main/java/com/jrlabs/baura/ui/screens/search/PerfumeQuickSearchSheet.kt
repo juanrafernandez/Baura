@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -82,6 +84,14 @@ fun PerfumeQuickSearchSheet(
     val keyboard = LocalSoftwareKeyboardController.current
     var isExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.onSheetOpened() }
+    val canScan = isScannerSupported(LocalContext.current)
+    var isPresentingScanner by remember { mutableStateOf(false) }
+    // "Escribirlo" desde el escáner: al cerrarlo se enfoca el campo
+    var focusFieldAfterScanner by remember { mutableStateOf(false) }
+    val startScanner = {
+        focusManager.clearFocus()
+        isPresentingScanner = true
+    }
 
     val open = { metadata: PerfumeMetadata ->
         viewModel.onOpen(metadata)
@@ -114,6 +124,8 @@ fun PerfumeQuickSearchSheet(
                     onQueryChange = viewModel::onQueryChange,
                     focusRequester = focusRequester,
                     onFocused = { isExpanded = true },
+                    // Abierta a pantalla completa, la cámara sigue a mano dentro del campo
+                    onScan = if (isExpanded && canScan && uiState.isReady) startScanner else null,
                     modifier = Modifier.weight(1f)
                 )
                 if (isExpanded) {
@@ -139,8 +151,25 @@ fun PerfumeQuickSearchSheet(
                         onClearRecents = viewModel::clearRecents,
                         onBackgroundTap = { focusManager.clearFocus() }
                     )
+                } else if (canScan) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 40.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            Modifier.size(68.dp).clip(CircleShape)
+                                .background(AppColors.brandAccent.copy(alpha = if (uiState.isReady) 1f else 0.5f))
+                                .clickable(enabled = uiState.isReady, onClick = startScanner),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.CameraAlt, contentDescription = stringResource(R.string.search_scan_bottle),
+                                tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.search_scan_bottle), style = AppTypography.labelSmall, color = AppColors.textSecondary)
+                    }
                 } else {
-                    // Sin cámara en esta versión: el mismo aviso que iOS cuando el dispositivo no puede escanear
+                    // Sin cámara: el mismo aviso que iOS cuando el dispositivo no puede escanear
                     Text(
                         stringResource(R.string.search_similar_hint),
                         fontFamily = FontFamily.Serif,
@@ -153,6 +182,41 @@ fun PerfumeQuickSearchSheet(
             }
         }
     }
+
+    ScannerHost(
+        show = isPresentingScanner,
+        viewModel = viewModel,
+        onFound = { metadata ->
+            isPresentingScanner = false
+            open(metadata)
+        },
+        onClose = { isPresentingScanner = false },
+        onTypeInstead = {
+            isPresentingScanner = false
+            focusFieldAfterScanner = true
+        }
+    )
+
+    LaunchedEffect(focusFieldAfterScanner) {
+        if (focusFieldAfterScanner) {
+            focusFieldAfterScanner = false
+            focusRequester.requestFocus()
+        }
+    }
+}
+
+@Composable
+private fun ScannerHost(
+    show: Boolean,
+    viewModel: PerfumeQuickSearchViewModel,
+    onFound: (PerfumeMetadata) -> Unit,
+    onClose: () -> Unit,
+    onTypeInstead: () -> Unit
+) {
+    val matcher = viewModel.matcher
+    if (show && matcher != null) {
+        PerfumeTextScanner(matcher = matcher, onFound = onFound, onClose = onClose, onTypeInstead = onTypeInstead)
+    }
 }
 
 @Composable
@@ -161,6 +225,7 @@ private fun SearchField(
     onQueryChange: (String) -> Unit,
     focusRequester: FocusRequester,
     onFocused: () -> Unit,
+    onScan: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -202,6 +267,13 @@ private fun SearchField(
                 contentDescription = stringResource(R.string.search_clear),
                 tint = AppColors.textSecondary.copy(alpha = 0.6f),
                 modifier = Modifier.size(20.dp).clickable { onQueryChange("") }
+            )
+        } else if (onScan != null) {
+            Icon(
+                Icons.Outlined.CameraAlt,
+                contentDescription = stringResource(R.string.search_scan_bottle),
+                tint = AppColors.brandAccent,
+                modifier = Modifier.size(22.dp).clickable(onClick = onScan)
             )
         }
     }

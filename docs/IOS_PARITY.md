@@ -85,7 +85,7 @@ Encontradas en las revisiones de P0:
    - Segunda fila con un perfume de la lista de deseos y una novedad (sin repetir el del día).
    - Portada para usuarios sin perfil.
    - iOS: `Views/HomeTab/`, `Services/Recommendation/DailyPerfumePicker.swift`, `DailyPerfumeStore.swift`, `HomeHighlights.swift`.
-2. **Búsqueda rápida y reconocimiento por cámara** — en curso. Hecho: `domain/search/` (lógica y tests portados, también las cajas reales contra el catálogo) y la búsqueda rápida de Inicio (`ui/screens/search/`). Falta la cámara con ML Kit. El buscador se monta una vez (`PerfumeSearchIndex`) porque sobre 17.000 perfumes lleva 1-2 s en el emulador.
+2. **Búsqueda rápida y reconocimiento por cámara** — hecho. `domain/search/` (lógica y tests portados, también las cajas reales contra el catálogo), la búsqueda rápida de Inicio y la cámara (`ui/screens/search/`: CameraX + ML Kit Text Recognition con el modelo incluido, sin red). `PerfumeTextRecognizerTest` (instrumentado) pasa una caja dibujada por ML Kit en el dispositivo. La cámara del emulador es una habitación virtual: la caja real hay que probarla en un móvil. El buscador se monta una vez (`PerfumeSearchIndex`) porque sobre 17.000 perfumes lleva 1-2 s en el emulador.
    - En Android, con ML Kit Text Recognition.
    - **Portar la lógica, no reinventarla.** `PerfumeSearchMatcher.swift` es el emparejamiento: marca, nombre completo, palabras de variante, frase y palabras pegadas. `PerfumeCameraReading.swift` acumula el texto 5 s y espera 1 s, 2 s con variantes y 4 s si el nombre es solo la marca.
    - Portar también sus tests: `PerfBetaTests/PerfumeQuickSearchTests.swift` y los casos reales de `CatalogCameraProbeTests.swift`.

@@ -160,4 +160,14 @@
     <string name="search_button">Buscar perfume</string>
     <string name="search_tip_title">Encuentra cualquier perfume</string>
     <string name="search_tip_message">Escribe su nombre o apunta la cámara al frasco para abrir su ficha.</string>
+
+    <!-- Escáner de frascos (P1.2) -->
+    <string name="scanner_not_identified">Aún no lo identifico</string>
+    <string name="scanner_point_name">Apunta al nombre del perfume</string>
+    <string name="scanner_point_name_brand">Enfoca el nombre y la marca</string>
+    <string name="scanner_bottle_or_box">En el frasco o en la caja</string>
+    <string name="scanner_type_it">Escribirlo</string>
+    <string name="scanner_which_one">¿CUÁL ES?</string>
+    <string name="scanner_permission_message">Permite el acceso a la cámara en Ajustes para buscar perfumes apuntando al frasco.</string>
+    <string name="scanner_open_settings">Abrir Ajustes</string>
 </resources>
