@@ -297,7 +297,7 @@ class RecommendationUpdateService @Inject constructor(
         val perfumesUpdated: Int,
         val perfumesRemoved: Int = 0
     ) {
-        // Las bajas también cuentan: en iOS no, y la lista sin el perfume quitado no llegaba a guardarse
+        // Las bajas también cuentan, para que se guarde la lista sin el perfume quitado (como iOS, PR #23)
         val hasChanges: Boolean
             get() = newPerfumesAdded > 0 || perfumesUpdated > 0 || perfumesRemoved > 0
     }
