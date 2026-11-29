@@ -119,7 +119,7 @@ class LibraryViewModel @Inject constructor(
                 family = metadata?.family,
                 perfumeGender = metadata?.gender,
                 personalRating = item.rating,
-                globalRating = metadata?.popularity
+                globalRating = metadata?.currentRating
             )
         }.sortedByDescending { it.personalRating }
 
@@ -150,7 +150,7 @@ class LibraryViewModel @Inject constructor(
                 perfumeBrand = metadata?.brand ?: item.perfumeBrand ?: "",
                 perfumeImageURL = metadata?.imageURL ?: item.perfumeImageURL,
                 family = metadata?.family,
-                globalRating = metadata?.popularity
+                globalRating = metadata?.currentRating
             )
         }
 

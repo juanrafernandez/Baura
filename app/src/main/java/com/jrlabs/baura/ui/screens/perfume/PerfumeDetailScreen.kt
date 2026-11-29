@@ -1,5 +1,11 @@
 package com.jrlabs.baura.ui.screens.perfume
 
+import com.jrlabs.baura.data.model.PerfumeRating
+import com.jrlabs.baura.data.model.currentRating
+import com.jrlabs.baura.data.model.durationVoteCount
+import com.jrlabs.baura.data.model.presenceVoteCount
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -321,6 +327,22 @@ private fun HeaderSection(perfume: Perfume, matchPercentage: Double?) {
             letterSpacing = 2.sp,
             color = AppColors.textSecondary
         )
+
+        // Nota viva (popularity inicial + valoraciones de los usuarios)
+        perfume.currentRating?.let { rating ->
+            Row(
+                modifier = Modifier.padding(top = 4.dp).semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Star, contentDescription = null, tint = AppColors.brandAccent, modifier = Modifier.size(12.dp))
+                Text(PerfumeRating.format(rating), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                val count = perfume.ratingCount ?: 0
+                if (count > 0) {
+                    Text(pluralStringResource(R.plurals.rating_count, count, count), fontSize = 13.sp, color = AppColors.textSecondary)
+                }
+            }
+        }
     }
 }
 
@@ -462,11 +484,13 @@ private fun CharacteristicsSection(perfume: Perfume) {
             CharacteristicItem(
                 title = stringResource(R.string.presence_label),
                 value = getPresenceDisplayName(perfume.presence),
+                votes = perfume.presenceVoteCount,
                 modifier = Modifier.weight(1f)
             )
             CharacteristicItem(
                 title = stringResource(R.string.duration_label),
                 value = getDurationDisplayName(perfume.duration),
+                votes = perfume.durationVoteCount,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -478,7 +502,7 @@ private fun CharacteristicsSection(perfume: Perfume) {
 }
 
 @Composable
-private fun CharacteristicItem(title: String, value: String, modifier: Modifier = Modifier) {
+private fun CharacteristicItem(title: String, value: String, modifier: Modifier = Modifier, votes: Int = 0) {
     Column(
         horizontalAlignment = Alignment.Start,
         modifier = modifier
@@ -496,6 +520,14 @@ private fun CharacteristicItem(title: String, value: String, modifier: Modifier 
             fontSize = 16.sp,
             color = AppColors.textPrimary
         )
+        // Duración y estela combinan la estimación con los votos de quien lo ha probado
+        if (votes > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.according_to_users, votes, votes),
+                fontSize = 11.sp,
+                color = AppColors.textSecondary
+            )
+        }
     }
 }
 
@@ -1072,7 +1104,8 @@ private fun formatNoteName(note: String): String {
 
 @Composable
 private fun getPresenceDisplayName(presence: String?): String {
-    if (presence.isNullOrEmpty()) return stringResource(R.string.presence_moderate)
+    // Sin dato no se inventa uno
+    if (presence.isNullOrEmpty()) return stringResource(R.string.not_specified)
     return when (presence.lowercase()) {
         "intimate" -> stringResource(R.string.presence_intimate)
         "moderate" -> stringResource(R.string.presence_moderate)
@@ -1084,7 +1117,7 @@ private fun getPresenceDisplayName(presence: String?): String {
 
 @Composable
 private fun getDurationDisplayName(duration: String?): String {
-    if (duration.isNullOrEmpty()) return stringResource(R.string.duration_moderate)
+    if (duration.isNullOrEmpty()) return stringResource(R.string.not_specified)
     return when (duration.lowercase()) {
         "short" -> stringResource(R.string.duration_short)
         "moderate" -> stringResource(R.string.duration_moderate)

@@ -361,4 +361,15 @@
     <string name="scanner_which_one">WHICH ONE IS IT?</string>
     <string name="scanner_permission_message">Allow camera access in Settings to search perfumes by pointing at the bottle.</string>
     <string name="scanner_open_settings">Open Settings</string>
+
+    <!-- Valoración de la comunidad (P1.3) -->
+    <string name="not_specified">Not specified</string>
+    <plurals name="rating_count">
+        <item quantity="one">· %d rating</item>
+        <item quantity="other">· %d ratings</item>
+    </plurals>
+    <plurals name="according_to_users">
+        <item quantity="one">according to %d user</item>
+        <item quantity="other">according to %d users</item>
+    </plurals>
 </resources>

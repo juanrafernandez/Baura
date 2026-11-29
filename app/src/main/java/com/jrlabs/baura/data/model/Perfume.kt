@@ -47,6 +47,11 @@ data class Perfume(
 
     // Metadata
     val popularity: Double? = null,
+    // Valoración de la comunidad (Cloud Functions): ver PerfumeRating
+    val ratingAverage: Double? = null,
+    val ratingCount: Int? = null,
+    val durationVotes: Map<String, Int>? = null,
+    val presenceVotes: Map<String, Int>? = null,
     val year: Int? = null,
     @get:PropertyName("imageURL")
     @set:PropertyName("imageURL")

@@ -87,7 +87,7 @@ class EnumsTest {
         assertThat(Duration.fromValue("short")).isEqualTo(Duration.SHORT)
         assertThat(Duration.fromValue("moderate")).isEqualTo(Duration.MODERATE)
         assertThat(Duration.fromValue("long")).isEqualTo(Duration.LONG)
-        assertThat(Duration.fromValue("veryLong")).isEqualTo(Duration.VERY_LONG)
+        assertThat(Duration.fromValue("very_long")).isEqualTo(Duration.VERY_LONG)
     }
 
     @Test
@@ -103,7 +103,7 @@ class EnumsTest {
     @Test
     fun `Duration has correct values`() {
         assertThat(Duration.entries).hasSize(4)
-        assertThat(Duration.VERY_LONG.value).isEqualTo("veryLong")
+        assertThat(Duration.VERY_LONG.value).isEqualTo("very_long")
     }
 
     // MARK: - Presence Tests

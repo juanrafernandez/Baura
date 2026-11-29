@@ -89,7 +89,7 @@ Encontradas en las revisiones de P0:
    - En Android, con ML Kit Text Recognition.
    - **Portar la lógica, no reinventarla.** `PerfumeSearchMatcher.swift` es el emparejamiento: marca, nombre completo, palabras de variante, frase y palabras pegadas. `PerfumeCameraReading.swift` acumula el texto 5 s y espera 1 s, 2 s con variantes y 4 s si el nombre es solo la marca.
    - Portar también sus tests: `PerfBetaTests/PerfumeQuickSearchTests.swift` y los casos reales de `CatalogCameraProbeTests.swift`.
-3. **Valoración de la comunidad:**
+3. **Valoración de la comunidad** — hecho (rama `feature/p1.3-community-rating`). Android ya escribía la opinión como iOS (`tried_perfumes/{key}` con `rating`, `userDuration`, `userPresence`). Ahora lee lo que publican las funciones (`ratingAverage`, `ratingCount`, `durationVotes`, `presenceVotes`), muestra la nota y "según N usuarios" en la ficha y ordena y filtra por `currentRating`. Aviso de datos: en el catálogo hay 2 perfumes cuyo id de documento no es su `key` (`lattafa_london_the_city_of_contrast`, `lattafa_oud_mood_reminiscence`); las dos apps guardan el probado con la `key`, así que sus votos no cuentan.
    - Nota viva `ratingAverage`, que empieza en `popularity` y se mueve con las opiniones.
    - Votos de duración y estela combinados con la estimación de la web.
    - Un voto por usuario y perfume.

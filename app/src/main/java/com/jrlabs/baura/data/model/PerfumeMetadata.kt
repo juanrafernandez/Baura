@@ -52,6 +52,11 @@ data class PerfumeMetadata(
     val popularity: Double? = null,
     // Nota viva de la comunidad (Cloud Functions); empieza en `popularity` y se mueve con las opiniones
     val ratingAverage: Double? = null,
+    /** Valoraciones que cuentan en la nota viva (null sin valoraciones) */
+    val ratingCount: Int? = null,
+    /** Votos de duración y estela de los usuarios ({"long": 3, "moderate": 1}); la ficha ya trae el valor combinado */
+    val durationVotes: Map<String, Int>? = null,
+    val presenceVotes: Map<String, Int>? = null,
     val year: Int? = null,
     @get:PropertyName("imageURL")
     @set:PropertyName("imageURL")
@@ -111,6 +116,10 @@ data class PerfumeMetadata(
             associatedPersonalities = associatedPersonalities ?: emptyList(),
             price = price,
             popularity = popularity,
+            ratingAverage = ratingAverage,
+            ratingCount = ratingCount,
+            durationVotes = durationVotes,
+            presenceVotes = presenceVotes,
             year = year,
             imageURL = imageURL,
             marketSegment = marketSegment,
@@ -145,6 +154,10 @@ data class PerfumeMetadata(
                 associatedPersonalities = perfume.associatedPersonalities,
                 price = perfume.price,
                 popularity = perfume.popularity,
+                ratingAverage = perfume.ratingAverage,
+                ratingCount = perfume.ratingCount,
+                durationVotes = perfume.durationVotes,
+                presenceVotes = perfume.presenceVotes,
                 year = perfume.year,
                 imageURL = perfume.imageURL,
                 marketSegment = perfume.marketSegment,

@@ -420,8 +420,8 @@ class TestViewModel @Inject constructor(
             }.sortedWith(compareBy(
                 // Priority: name starts with query first
                 { !it.name.lowercase().startsWith(normalizedQuery) },
-                // Then by popularity (descending)
-                { -(it.popularity ?: 0.0) },
+                // Then by rating (descending): la nota viva si la hay
+                { -(it.currentRating ?: 0.0) },
                 // Then alphabetically
                 { it.name.lowercase() }
             )).take(15)
