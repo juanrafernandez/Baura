@@ -50,6 +50,8 @@ data class PerfumeMetadata(
 
     val price: String? = null,
     val popularity: Double? = null,
+    // Nota viva de la comunidad (Cloud Functions); empieza en `popularity` y se mueve con las opiniones
+    val ratingAverage: Double? = null,
     val year: Int? = null,
     @get:PropertyName("imageURL")
     @set:PropertyName("imageURL")
@@ -70,6 +72,10 @@ data class PerfumeMetadata(
     @kotlinx.serialization.Serializable(with = com.jrlabs.baura.data.model.serialization.TimestampSerializer::class)
     var updatedAt: Timestamp? = null
 ) {
+    /** Nota que se muestra y ordena: la viva si ya la hay, si no la popularidad (`currentRating` en iOS) */
+    val currentRating: Double?
+        get() = ratingAverage ?: popularity
+
     /**
      * Format brand key to display name
      * "chanel" -> "Chanel", "french_avenue" -> "French Avenue"
