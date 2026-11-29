@@ -307,4 +307,34 @@
     <string name="similar_composition_filter_gender">Gender</string>
     <string name="similar_composition_clear_filters">Clear filters</string>
     <string name="similar_composition_match_label">match</string>
+
+    <!-- Inicio: perfume del día (P1.1) -->
+    <string name="user_fallback_name">User</string>
+    <string name="home_daily_title">YOUR PERFUME OF THE DAY</string>
+    <string name="home_from_wishlist">FROM YOUR WISHLIST</string>
+    <string name="home_new_release">NEW RELEASE</string>
+    <string name="home_in_wishlist">In your wishlist</string>
+    <string name="home_interested">I\'m interested</string>
+    <string name="home_known">I know it</string>
+    <string name="home_not_for_me">Not for me</string>
+    <string name="home_match_percent">%1$d%% match</string>
+    <string name="home_from_profile">From your profile %1$s</string>
+    <string name="home_done_title">You\'ve seen today\'s perfumes</string>
+    <string name="home_done_message">Tomorrow you\'ll have a new one from your profiles.</string>
+    <string name="home_empty_title">Discover your ideal perfume</string>
+    <string name="home_empty_message">Answer about 10 questions about what you like and every day we\'ll suggest a perfume chosen for you, with its match.</string>
+    <string name="home_empty_button">Take Olfactory Test</string>
+    <string name="home_no_recommendations">There are no new recommendations in your profiles right now.</string>
+    <string name="home_added_to_wishlist">Added to your wishlist</string>
+    <string name="home_marked_tried">Marked as tried</string>
+    <string name="home_dismissed">Dismissed</string>
+    <string name="home_undo">Undo</string>
+    <string name="home_dismiss_title">Not for you?</string>
+    <string name="home_dismiss_message">It will no longer be recommended in your profile %1$s. You can bring it back from the profile\'s full list in Test.</string>
+    <string name="home_dismiss_confirm">Dismiss</string>
+    <string name="home_opinion_title">Add your opinion?</string>
+    <string name="home_opinion_message">It\'s saved to your tried perfumes. Tell us what you thought of it to improve your recommendations. You can also do it later from its page.</string>
+    <string name="home_opinion_confirm">Add my opinion</string>
+    <string name="home_opinion_later">Not now</string>
+    <string name="home_match_explanation">Match with your profile %1$s: how well this perfume fits your taste, according to your olfactory test.</string>
 </resources>

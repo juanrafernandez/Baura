@@ -115,7 +115,16 @@ fun MainTabScreen(
             composable(MainTab.Home.route) {
                 HomeScreen(
                     onNavigateToPerfumeDetail = onNavigateToPerfumeDetail,
-                    onNavigateToGiftRecommendation = onNavigateToGiftRecommendation
+                    onNavigateToGiftRecommendation = onNavigateToGiftRecommendation,
+                    // La portada sin perfil lleva a la pestaña del test
+                    onNavigateToTest = {
+                        navController.navigate(MainTab.Test.route) {
+                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onNavigateToEvaluation = onNavigateToEvaluation
                 )
             }
             composable(MainTab.Test.route) {
