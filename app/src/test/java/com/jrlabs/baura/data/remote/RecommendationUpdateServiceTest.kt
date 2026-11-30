@@ -57,12 +57,27 @@ class RecommendationUpdateServiceTest {
     // MARK: - checkedAt
 
     @Test
-    fun `checked date covers the latest catalog change when the phone clock is behind`() {
+    fun `the checked date is the server time of the latest catalog change, whatever the phone clock says`() {
         val perfumes = listOf(perfume("a", updatedAt = lastChange), perfume("b", updatedAt = null))
+        // Reloj atrasado o adelantado: la fecha es la del catálogo
         assertThat(RecommendationUpdateService.checkedAt(lastChange - 3_600_000, perfumes)).isEqualTo(lastChange)
-        assertThat(RecommendationUpdateService.checkedAt(lastChange + 1, perfumes)).isEqualTo(lastChange + 1)
+        assertThat(RecommendationUpdateService.checkedAt(lastChange + 86_400_000, perfumes)).isEqualTo(lastChange)
+        // El cursor del sync puede ir por delante del índice (un perfume que no se pudo leer)
+        assertThat(RecommendationUpdateService.checkedAt(0L, perfumes, latestCatalogChangeMillis = lastChange + 5)).isEqualTo(lastChange + 5)
+        // Sin ninguna fecha del catálogo, el reloj del móvil
         assertThat(RecommendationUpdateService.checkedAt(5L, emptyList())).isEqualTo(5L)
-        assertThat(RecommendationUpdateService.checkedAt(5L, emptyList(), previousMillis = 9L)).isEqualTo(9L)
+    }
+
+    /** Reloj adelantado un día: los cambios del catálogo de hoy se ven en el siguiente arranque */
+    @Test
+    fun `with the phone clock ahead, later catalog changes are not hidden`() {
+        service.now = { lastChange + 86_400_000 }
+        val first = service.updateRecommendationsIncrementally(
+            profile(recsAt = null), listOf(perfume("a", updatedAt = lastChange)), latestCatalogChangeMillis = lastChange
+        )
+        assertThat(first.updatedAt.time).isEqualTo(lastChange)
+        // Una hora después (hora del servidor) cambia otro perfume: hay que recalcular
+        assertThat(RecommendationUpdateService.needsUpdate(first.updatedAt.time, lastChange + 3_600_000)).isTrue()
     }
 
     // MARK: - updateRecommendationsIncrementally
@@ -76,7 +91,9 @@ class RecommendationUpdateServiceTest {
         // Reloj del móvil atrasado respecto al servidor
         service.now = { recsAt - 86_400_000 }
 
-        val result = service.updateRecommendationsIncrementally(p, listOf(perfume("a", updatedAt = recsAt - 3_600_000)))
+        val result = service.updateRecommendationsIncrementally(
+            p, listOf(perfume("a", updatedAt = recsAt - 3_600_000)), latestCatalogChangeMillis = lastChange
+        )
 
         assertThat(result.hasChanges).isFalse()
         assertThat(result.perfumesEvaluated).isEqualTo(0)

@@ -320,7 +320,8 @@ class HomeViewModel @Inject constructor(
             // 3. Update incrementally (only processes changed perfumes)
             val result = recommendationUpdateService.updateRecommendationsIncrementally(
                 profile = profile,
-                allPerfumes = allPerfumes
+                allPerfumes = allPerfumes,
+                latestCatalogChangeMillis = metadataIndexManager.latestCatalogChange()
             )
 
             // 4. Save if there were changes or if this is first time

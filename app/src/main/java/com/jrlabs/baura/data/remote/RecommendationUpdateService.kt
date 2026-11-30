@@ -53,16 +53,18 @@ class RecommendationUpdateService @Inject constructor(
         }
 
         /**
-         * Fecha hasta la que quedan al día las recomendaciones: al menos el último cambio del catálogo
-         * (hora del servidor). Si el reloj del móvil va atrasado, now quedaría antes y se recalcularían cada vez.
+         * Fecha hasta la que quedan al día las recomendaciones: el último cambio del catálogo, en hora del
+         * servidor (el `updatedAt` más reciente del índice o el cursor del sync, el mayor).
+         *
+         * No se usa el reloj del móvil: atrasado, la fecha quedaba antes del último cambio y se recalculaba en
+         * cada arranque; adelantado, quedaba en el futuro y los cambios del catálogo anteriores a esa hora no se
+         * veían hasta que el servidor la alcanzaba. Solo sin ninguna fecha del catálogo se usa [nowMillis].
+         * Como nunca queda por debajo del último cambio, el siguiente arranque no recalcula (needsUpdate = false).
          */
-        fun checkedAt(nowMillis: Long, allPerfumes: List<PerfumeMetadata>, previousMillis: Long? = null): Long =
-            maxOf(
-                nowMillis,
-                allPerfumes.mapNotNull { it.updatedAt?.toDate()?.time }.maxOrNull() ?: Long.MIN_VALUE,
-                // La fecha no retrocede nunca
-                previousMillis ?: Long.MIN_VALUE
-            )
+        fun checkedAt(nowMillis: Long, allPerfumes: List<PerfumeMetadata>, latestCatalogChangeMillis: Long? = null): Long {
+            val newestInIndex = allPerfumes.mapNotNull { it.updatedAt?.toDate()?.time }.maxOrNull()
+            return listOfNotNull(newestInIndex, latestCatalogChangeMillis).maxOrNull() ?: nowMillis
+        }
     }
 
     private val currentUserId: String?
@@ -117,7 +119,9 @@ class RecommendationUpdateService @Inject constructor(
      */
     fun updateRecommendationsIncrementally(
         profile: UnifiedProfile,
-        allPerfumes: List<PerfumeMetadata>
+        allPerfumes: List<PerfumeMetadata>,
+        /** Último cambio del catálogo (MetadataIndexManager.latestCatalogChange), en hora del servidor */
+        latestCatalogChangeMillis: Long? = null
     ): UpdateResult {
         val startTime = System.currentTimeMillis()
 
@@ -130,7 +134,7 @@ class RecommendationUpdateService @Inject constructor(
         // Get ONLY modified/new perfumes
         val changedPerfumes = getChangedPerfumes(sinceDate, allPerfumes)
 
-        val checkedAt = Date(checkedAt(now(), allPerfumes, profile.recommendationsUpdatedAt?.toDate()?.time))
+        val checkedAt = Date(checkedAt(now(), allPerfumes, latestCatalogChangeMillis))
 
         // Sin cambios: solo se actualiza la fecha
         if (changedPerfumes.isEmpty()) {

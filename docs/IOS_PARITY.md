@@ -73,7 +73,7 @@ Para cada punto: una rama y una PR pequeña, con tests, y comprobado en el emula
 Encontradas en las revisiones de P0:
 - **Android:** `MetadataIndexManager.hasCachedIndex()` lee el catálogo entero de disco solo para saber si existe.
 - **Las dos apps:** si falla la retirada de un voto de similitud, no se puede borrar la cuenta. Quizá convenga borrarla igualmente y retirar el voto más tarde.
-- **Las dos apps:** si el reloj del móvil va adelantado, las recomendaciones pueden tardar en recalcularse (la fecha guardada queda en el futuro). Usar la hora del servidor lo evitaría.
+- **Las dos apps:** si el reloj del móvil va adelantado, las recomendaciones pueden tardar en recalcularse (la fecha guardada queda en el futuro). Usar la hora del servidor lo evitaría. Hecho en Android (rama `fix/recommendations-server-time`): `checkedAt` = último cambio del catálogo (índice o cursor), sin el reloj del móvil. Falta en iOS (`RecommendationUpdateService.swift`, `checkedAt = max(Date(), ...)`).
 - **Android:** volver a iniciar sesión con Google antes de borrar la cuenta está sin probar a mano, porque el emulador no tiene cuenta de Google.
 
 ---
