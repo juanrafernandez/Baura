@@ -30,3 +30,9 @@
 
 # Coil
 -keep class coil.** { *; }
+
+# Modelos de Firestore: CustomClassMapper los crea con el constructor sin argumentos y lee/escribe sus
+# getters y setters por reflexión (con los nombres de @PropertyName). Sin esto, R8 quitaba el constructor y
+# renombraba los miembros: la versión de publicación se cerraba al leer los probados ("does not define a
+# no-argument constructor"). Incluye las clases internas (RecommendedPerfume, ViewFilters...) y los enums.
+-keep class com.jrlabs.baura.data.model.** { *; }
