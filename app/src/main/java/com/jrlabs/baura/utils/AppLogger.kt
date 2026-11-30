@@ -47,7 +47,7 @@ object AppLogger {
      */
     fun info(category: String, message: String) {
         Log.i("$TAG_PREFIX/$category", message)
-        FirebaseCrashlytics.getInstance().log("INFO [$category]: $message")
+        crashLog("INFO [$category]: $message")
     }
 
     /**
@@ -55,7 +55,7 @@ object AppLogger {
      */
     fun info(message: String) {
         Log.i("$TAG_PREFIX/Info", message)
-        FirebaseCrashlytics.getInstance().log("INFO [Info]: $message")
+        crashLog("INFO [Info]: $message")
     }
 
     /**
@@ -63,7 +63,7 @@ object AppLogger {
      */
     fun warning(category: String, message: String) {
         Log.w("$TAG_PREFIX/$category", message)
-        FirebaseCrashlytics.getInstance().log("WARNING [$category]: $message")
+        crashLog("WARNING [$category]: $message")
     }
 
     /**
@@ -71,7 +71,7 @@ object AppLogger {
      */
     fun warning(message: String) {
         Log.w("$TAG_PREFIX/Warning", message)
-        FirebaseCrashlytics.getInstance().log("WARNING [Warning]: $message")
+        crashLog("WARNING [Warning]: $message")
     }
 
     /**
@@ -79,10 +79,8 @@ object AppLogger {
      */
     fun error(category: String, message: String, exception: Throwable? = null) {
         Log.e("$TAG_PREFIX/$category", message, exception)
-        FirebaseCrashlytics.getInstance().apply {
-            log("ERROR [$category]: $message")
-            exception?.let { recordException(it) }
-        }
+        crashLog("ERROR [$category]: $message")
+        exception?.let { FirebaseCrashlytics.getInstance().recordException(it) }
     }
 
     /**
@@ -93,22 +91,33 @@ object AppLogger {
         if (isDebugMode) {
             Log.d("$TAG_PREFIX/Performance/$category", message)
         }
-        FirebaseCrashlytics.getInstance().log("PERF [$category]: $message")
+        crashLog("PERF [$category]: $message")
     }
 
     /**
      * Set custom key for Crashlytics
      */
     fun setCustomKey(key: String, value: String) {
-        FirebaseCrashlytics.getInstance().setCustomKey(key, value)
+        FirebaseCrashlytics.getInstance().setCustomKey(key, redact(value))
     }
 
-    /**
-     * Set user identifier for Crashlytics
+    /*
+     * Sin setUserId: la política de privacidad (baura.app/privacidad) dice que los informes de fallos "no
+     * incluyen tu nombre ni tu email y no se asocian a tu cuenta".
      */
-    fun setUserId(userId: String) {
-        FirebaseCrashlytics.getInstance().setUserId(userId)
+
+    /** Lo que va a Crashlytics, sin emails ni ids de usuario (en logcat se ven completos para depurar) */
+    private fun crashLog(message: String) {
+        FirebaseCrashlytics.getInstance().log(redact(message))
     }
+
+    private val EMAIL = Regex("[^\\s@<>]+@[^\\s@<>]+\\.[A-Za-z]{2,}")
+    /** Ids de usuario de Firebase Auth: 28 letras y números (las keys de perfume llevan "_" y no encajan) */
+    private val FIREBASE_UID = Regex("\\b[A-Za-z0-9]{28}\\b")
+
+    /** Tapa emails e ids de usuario para que un informe de fallos no se pueda asociar a una cuenta */
+    fun redact(message: String): String =
+        message.replace(EMAIL, "<email>").replace(FIREBASE_UID, "<uid>")
 
     // MARK: - Category-specific loggers
 
