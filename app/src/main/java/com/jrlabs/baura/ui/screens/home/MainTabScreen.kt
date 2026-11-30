@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -23,6 +24,7 @@ import com.jrlabs.baura.ui.screens.library.LibraryScreen
 import com.jrlabs.baura.ui.screens.settings.SettingsScreen
 import com.jrlabs.baura.ui.screens.test.TestScreen
 import com.jrlabs.baura.ui.theme.AppColors
+import com.jrlabs.baura.ui.components.icons.PerfumeBottleIcon
 
 /**
  * Tab definitions matching iOS MainTabView exactly
@@ -48,19 +50,20 @@ sealed class MainTab(
         selectedIcon = Icons.Filled.Search,
         unselectedIcon = Icons.Outlined.Search
     )
-    // Tab 2: Test - drop.fill (using WaterDrop)
+    // Tab 2: Perfiles (antes "Test"): guarda los perfiles y búsquedas de regalo; el test es una acción
+    // que ya está en Inicio. Icono de persona, como iOS (person.crop.circle)
     data object Test : MainTab(
         route = "test",
         titleRes = R.string.tab_test,
-        selectedIcon = Icons.Filled.WaterDrop,
-        unselectedIcon = Icons.Outlined.WaterDrop
+        selectedIcon = Icons.Filled.AccountCircle,
+        unselectedIcon = Icons.Outlined.AccountCircle
     )
-    // Tab 3: Mi Colección - books.vertical.fill (using MenuBook)
+    // Tab 3: Mi Colección - frasco de perfume (PerfumeBottleGlyph en iOS)
     data object Library : MainTab(
         route = "library",
         titleRes = R.string.tab_library,
-        selectedIcon = Icons.Filled.MenuBook,
-        unselectedIcon = Icons.Outlined.MenuBook
+        selectedIcon = PerfumeBottleIcon.Filled,
+        unselectedIcon = PerfumeBottleIcon.Outlined
     )
     // Tab 4: Ajustes - gearshape.fill
     data object Settings : MainTab(
@@ -185,7 +188,15 @@ private fun MainBottomNavigation(
                 label = {
                     Text(
                         text = stringResource(tab.titleRes),
-                        style = MaterialTheme.typography.labelSmall
+                        // Un punto menos y sin espaciado: "Mi Colección" cabe entero en cinco pestañas
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        // Sin partir "Mi Colección" en dos líneas (con maxLines = 1 solo quedaba "Mi")
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 },
                 selected = selected,
@@ -198,12 +209,13 @@ private fun MainBottomNavigation(
                         restoreState = true
                     }
                 },
+                // La seleccionada en dorado y rellena; las demás de línea (como iOS, sin píldora de fondo)
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = AppColors.textPrimary,
-                    selectedTextColor = AppColors.textPrimary,
+                    selectedIconColor = AppColors.brandAccent,
+                    selectedTextColor = AppColors.brandAccent,
                     unselectedIconColor = AppColors.iconSecondary,
                     unselectedTextColor = AppColors.textSecondary,
-                    indicatorColor = AppColors.backgroundSecondary
+                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent
                 )
             )
         }
