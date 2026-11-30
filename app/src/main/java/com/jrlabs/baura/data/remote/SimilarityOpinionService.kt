@@ -357,6 +357,10 @@ class SimilarityOpinionService @Inject constructor(
         }
     }
 
+    /** Votos del usuario en los que interviene este perfume, en cualquiera de los dos lados (como iOS) */
+    suspend fun fetchOpinionsForPerfume(perfumeKey: String): List<SimilarityOpinion> =
+        getUserOpinions().filter { it.perfumeAdded == perfumeKey || it.similarTo == perfumeKey }
+
     /**
      * Check if user has any opinions for a specific perfume.
      *

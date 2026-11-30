@@ -31,8 +31,26 @@ data class SimilarityOpinionUiState(
 class SimilarityOpinionViewModel @Inject constructor(
     private val similarityOpinionService: SimilarityOpinionService,
     private val triedPerfumeService: TriedPerfumeService,
-    private val metadataIndexManager: MetadataIndexManager
+    private val metadataIndexManager: MetadataIndexManager,
+    private val searchIndex: com.jrlabs.baura.domain.search.PerfumeSearchIndex
 ) : ViewModel() {
+
+    private var matcher: com.jrlabs.baura.domain.search.PerfumeSearchMatcher? = null
+
+    /** Buscador del selector: cualquier perfume del catálogo, por palabras (como iOS) */
+    fun search(query: String): List<EnrichedTriedPerfume> =
+        matcher?.search(query, limit = 30)?.map { metadata ->
+            EnrichedTriedPerfume(
+                perfumeId = metadata.key,
+                perfumeName = metadata.name,
+                perfumeBrand = metadata.toPerfume().brandName,
+                perfumeImageURL = metadata.imageURL,
+                family = metadata.family,
+                perfumeGender = metadata.gender,
+                personalRating = 0.0,
+                globalRating = metadata.currentRating
+            )
+        }.orEmpty()
 
     private val _uiState = MutableStateFlow(SimilarityOpinionUiState())
     val uiState: StateFlow<SimilarityOpinionUiState> = _uiState.asStateFlow()
@@ -68,6 +86,7 @@ class SimilarityOpinionViewModel @Inject constructor(
 
                 // Enrich tried perfumes with metadata
                 val enrichedCollection = enrichTriedPerfumes(otherPerfumes)
+                matcher = searchIndex.matcher()
 
                 _uiState.update {
                     it.copy(

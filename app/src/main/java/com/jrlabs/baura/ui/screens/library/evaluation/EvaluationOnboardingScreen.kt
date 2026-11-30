@@ -172,7 +172,8 @@ fun EvaluationOnboardingScreen(
             },
             onDismiss = { similarityViewModel.dismiss() },
             isSaving = similarityUiState.isSaving,
-            saveSuccess = similarityUiState.saveSuccess
+            saveSuccess = similarityUiState.saveSuccess,
+            catalogSearch = similarityViewModel::search
         )
     }
 }

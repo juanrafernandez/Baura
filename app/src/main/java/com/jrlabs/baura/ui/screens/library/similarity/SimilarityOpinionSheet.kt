@@ -70,16 +70,25 @@ fun SimilarityOpinionSheet(
     onSave: (similarTo: String, similarityPercent: Int) -> Unit,
     onDismiss: () -> Unit,
     isSaving: Boolean = false,
-    saveSuccess: Boolean = false
+    saveSuccess: Boolean = false,
+    /** Búsqueda en todo el catálogo por palabras (como iOS); sin ella, solo en la colección */
+    catalogSearch: ((String) -> List<EnrichedTriedPerfume>)? = null,
+    /** Perfumes ya votados para este: no se proponen otra vez */
+    excludedKeys: Set<String> = emptySet(),
+    /** Voto existente que se cambia: se abre en el porcentaje, con "Quitar voto" */
+    editing: Pair<EnrichedTriedPerfume, Int>? = null,
+    onRemove: (() -> Unit)? = null
 ) {
-    var currentStep by remember { mutableStateOf(SimilarityStep.SELECT_PERFUME) }
-    var selectedPerfume by remember { mutableStateOf<EnrichedTriedPerfume?>(null) }
-    var similarityPercent by remember { mutableIntStateOf(75) } // Default 75%
+    var currentStep by remember { mutableStateOf(if (editing != null) SimilarityStep.SET_SIMILARITY else SimilarityStep.SELECT_PERFUME) }
+    var selectedPerfume by remember { mutableStateOf(editing?.first) }
+    var similarityPercent by remember { mutableIntStateOf(editing?.second ?: 75) } // Default 75%
     var searchQuery by remember { mutableStateOf("") }
 
-    // Filter out the added perfume from suggestions
-    val availablePerfumes = remember(userCollection, addedPerfume) {
-        userCollection.filter { it.perfumeId != addedPerfume.key && it.perfumeId != addedPerfume.id }
+    // Ni el propio perfume ni los ya votados
+    val availablePerfumes = remember(userCollection, addedPerfume, excludedKeys) {
+        userCollection.filter {
+            it.perfumeId != addedPerfume.key && it.perfumeId != addedPerfume.id && it.perfumeId !in excludedKeys
+        }
     }
 
     // Generate smart suggestions
@@ -91,12 +100,14 @@ fun SimilarityOpinionSheet(
     val filteredPerfumes = remember(availablePerfumes, searchQuery) {
         if (searchQuery.isBlank()) {
             suggestions // Show suggestions when not searching
+        } else if (catalogSearch != null) {
+            // Cualquier perfume del catálogo, por palabras ("chanel bleu" encuentra "Bleu de Chanel")
+            catalogSearch(searchQuery)
+                .filter { it.perfumeId != addedPerfume.key && it.perfumeId !in excludedKeys }
+                .map { SuggestedPerfume(it, 0, "") }
         } else {
-            val query = searchQuery.lowercase()
-            availablePerfumes.filter {
-                it.perfumeName.lowercase().contains(query) ||
-                it.perfumeBrand.lowercase().contains(query)
-            }.map { SuggestedPerfume(it, 0, "") }
+            availablePerfumes.filter { matchesWords(searchQuery, "${it.perfumeName} ${it.perfumeBrand}") }
+                .map { SuggestedPerfume(it, 0, "") }
         }
     }
 
@@ -158,6 +169,7 @@ fun SimilarityOpinionSheet(
                             currentStep = SimilarityStep.SET_SIMILARITY
                         },
                         onSkip = onDismiss,
+                        searchesCatalog = catalogSearch != null,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -173,6 +185,7 @@ fun SimilarityOpinionSheet(
                             selectedPerfume = null
                             currentStep = SimilarityStep.SELECT_PERFUME
                         },
+                        onRemove = onRemove,
                         isSaving = isSaving,
                         modifier = Modifier.weight(1f)
                     )
@@ -318,7 +331,8 @@ private fun SelectPerfumeContent(
     filteredPerfumes: List<SuggestedPerfume>,
     onPerfumeSelected: (EnrichedTriedPerfume) -> Unit,
     onSkip: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    searchesCatalog: Boolean = false
 ) {
     Column(modifier = modifier) {
         // Search bar
@@ -328,7 +342,12 @@ private fun SelectPerfumeContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
-            placeholder = { Text("Buscar en tu colección...") },
+            placeholder = {
+                Text(
+                    if (searchesCatalog) androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.similar_search_catalog)
+                    else "Buscar en tu colección..."
+                )
+            },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
@@ -378,7 +397,9 @@ private fun SelectPerfumeContent(
             if (filteredPerfumes.isEmpty()) {
                 item {
                     Text(
-                        text = if (searchQuery.isBlank())
+                        text = if (searchQuery.isBlank() && searchesCatalog)
+                            androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.similar_search_catalog)
+                        else if (searchQuery.isBlank())
                             "No tienes otros perfumes en tu colección"
                         else
                             "No se encontraron resultados",
@@ -490,7 +511,8 @@ private fun SetSimilarityContent(
     onSave: () -> Unit,
     onChooseAnother: () -> Unit,
     isSaving: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRemove: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier.padding(horizontal = 20.dp),
@@ -630,15 +652,29 @@ private fun SetSimilarityContent(
             }
         }
 
-        // Choose another button
-        TextButton(
-            onClick = onChooseAnother,
-            modifier = Modifier.padding(vertical = 8.dp)
-        ) {
-            Text(
-                text = "Elegir otro perfume",
-                color = AppColors.textSecondary
-            )
+        if (onRemove != null) {
+            // Voto existente: se puede quitar
+            TextButton(
+                onClick = onRemove,
+                enabled = !isSaving,
+                modifier = Modifier.padding(vertical = 8.dp)
+            ) {
+                Text(
+                    text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.similar_remove_vote),
+                    color = AppColors.feedbackError
+                )
+            }
+        } else {
+            // Choose another button
+            TextButton(
+                onClick = onChooseAnother,
+                modifier = Modifier.padding(vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Elegir otro perfume",
+                    color = AppColors.textSecondary
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -752,4 +788,11 @@ private fun formatBrandKey(key: String): String {
         .joinToString(" ") { word ->
             word.replaceFirstChar { it.uppercase() }
         }
+}
+
+/** Todas las palabras de la búsqueda están en el texto, sin tildes ni mayúsculas (como iOS) */
+internal fun matchesWords(query: String, text: String): Boolean {
+    val normalize = com.jrlabs.baura.domain.search.PerfumeSearchMatcher.Companion::normalize
+    val haystack = normalize(text)
+    return normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }.all { haystack.contains(it) }
 }

@@ -384,4 +384,12 @@
 
     <!-- Perfumes similares (P1.4) -->
     <string name="similar_same_notes">Mismas notas</string>
+    <string name="similar_to_button">Se parece a…</string>
+    <string name="similar_to_button_count">Se parece a… (%1$d)</string>
+    <string name="similar_to_title">Se parece a</string>
+    <string name="similar_your_votes">TUS VOTOS</string>
+    <string name="similar_add_another">Añadir otro perfume parecido</string>
+    <string name="similar_done">Listo</string>
+    <string name="similar_remove_vote">Quitar voto</string>
+    <string name="similar_search_catalog">Busca cualquier perfume por nombre o marca</string>
 </resources>
