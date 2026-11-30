@@ -20,6 +20,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class AuthViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val authRepository: AuthRepository,
     private val googleSignInHelper: GoogleSignInHelper,
     private val loginRateLimiter: LoginRateLimiter,
@@ -110,6 +111,11 @@ class AuthViewModel @Inject constructor(
     }
 
     fun createAccount(email: String, password: String, displayName: String) {
+        // Mismos requisitos que la lista del registro (el botón ya no se activa sin ellos)
+        if (!com.jrlabs.baura.utils.PasswordRules.isValid(password)) {
+            _authState.update { it.copy(error = passwordError(password)) }
+            return
+        }
         viewModelScope.launch {
             _authState.update { it.copy(isLoading = true, error = null) }
 
@@ -210,6 +216,20 @@ class AuthViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    /** El mensaje del primer requisito que no cumple (CredentialsValidator.validatePassword en iOS) */
+    private fun passwordError(password: String): String {
+        val rules = com.jrlabs.baura.utils.PasswordRules
+        return when {
+            password.length > rules.MAX_LENGTH -> context.getString(com.jrlabs.baura.R.string.password_err_too_long)
+            else -> when (rules.firstUnmet(password)) {
+                com.jrlabs.baura.utils.PasswordRules.Requirement.UPPERCASE -> context.getString(com.jrlabs.baura.R.string.password_err_uppercase)
+                com.jrlabs.baura.utils.PasswordRules.Requirement.LOWERCASE -> context.getString(com.jrlabs.baura.R.string.password_err_lowercase)
+                com.jrlabs.baura.utils.PasswordRules.Requirement.NUMBER -> context.getString(com.jrlabs.baura.R.string.password_err_number)
+                else -> context.getString(com.jrlabs.baura.R.string.password_err_length, rules.MIN_LENGTH)
+            }
         }
     }
 

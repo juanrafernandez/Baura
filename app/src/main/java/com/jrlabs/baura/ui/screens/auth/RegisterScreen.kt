@@ -1,5 +1,10 @@
 package com.jrlabs.baura.ui.screens.auth
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.filled.CheckCircle
+import com.jrlabs.baura.utils.PasswordRules
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -184,6 +189,11 @@ fun RegisterScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // Requisitos que se marcan mientras se escribe (PasswordRequirementsView en iOS)
+                PasswordRequirementsList(password = password, modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 // Confirm Password field
                 RegisterTextField(
                     value = confirmPassword,
@@ -200,7 +210,7 @@ fun RegisterScreen(
                 // Password match error
                 if (confirmPassword.isNotEmpty() && password != confirmPassword) {
                     Text(
-                        text = "Las contrasenas no coinciden",
+                        text = stringResource(R.string.passwords_do_not_match),
                         style = AppTypography.bodySmall,
                         color = AppColors.feedbackError,
                         modifier = Modifier.padding(top = 8.dp)
@@ -235,7 +245,7 @@ fun RegisterScreen(
                             email.isNotBlank() &&
                             password.isNotBlank() &&
                             password == confirmPassword &&
-                            password.length >= 6,
+                            PasswordRules.isValid(password),
                     style = AppButtonStyle.Primary,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -349,4 +359,44 @@ private fun RegisterTextField(
             cursorColor = AppColors.brandAccent
         )
     )
+}
+
+/** Lista de requisitos de la contraseña que se van marcando mientras el usuario escribe, en dos columnas */
+@Composable
+internal fun PasswordRequirementsList(password: String, modifier: Modifier = Modifier) {
+    val checks = PasswordRules.checks(password)
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.password_needs), style = AppTypography.caption, color = AppColors.textSecondary)
+        checks.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { check ->
+                    val label = when (check.requirement) {
+                        PasswordRules.Requirement.LENGTH -> stringResource(R.string.password_req_length, PasswordRules.MIN_LENGTH)
+                        PasswordRules.Requirement.UPPERCASE -> stringResource(R.string.password_req_uppercase)
+                        PasswordRules.Requirement.LOWERCASE -> stringResource(R.string.password_req_lowercase)
+                        PasswordRules.Requirement.NUMBER -> stringResource(R.string.password_req_number)
+                    }
+                    val state = stringResource(if (check.isMet) R.string.password_req_met else R.string.password_req_not_met)
+                    Row(
+                        modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = state },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (check.isMet) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                            contentDescription = null,
+                            tint = if (check.isMet) AppColors.feedbackSuccess else AppColors.textTertiary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            label,
+                            style = AppTypography.caption,
+                            color = if (check.isMet) AppColors.textPrimary else AppColors.textSecondary
+                        )
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
 }

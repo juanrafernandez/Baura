@@ -398,4 +398,19 @@
     <!-- Cabeceras de pestaña (P1.7) -->
     <string name="header_my_profiles">MY PROFILES</string>
     <string name="header_my_collection">MY COLLECTION</string>
+
+    <!-- Requisitos de la contraseña (P1.8) -->
+    <string name="password_needs">Your password needs:</string>
+    <string name="password_req_length">At least %1$d characters</string>
+    <string name="password_req_uppercase">One uppercase letter</string>
+    <string name="password_req_lowercase">One lowercase letter</string>
+    <string name="password_req_number">One number</string>
+    <string name="password_req_met">Met</string>
+    <string name="password_req_not_met">Not met</string>
+    <string name="password_err_length">Password must be at least %1$d characters long</string>
+    <string name="password_err_uppercase">Password must include at least one uppercase letter</string>
+    <string name="password_err_lowercase">Password must include at least one lowercase letter</string>
+    <string name="password_err_number">Password must include at least one number</string>
+    <string name="password_err_too_long">Password is too long</string>
+    <string name="passwords_do_not_match">Passwords do not match</string>
 </resources>
