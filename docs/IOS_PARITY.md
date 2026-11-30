@@ -118,7 +118,8 @@ Encontradas en las revisiones de P0:
 ## P2 — Publicación
 - `versionCode` y `versionName` — hecho (rama `chore/p2-version`): `versionName` = el de iOS (1.2.3) y `versionCode` = 1 para la primera subida; sube en 1 en cada subida a Play.
 - Ficha de Google Play: hay capturas y gráficos en `play_store_*`, pero están desactualizados respecto al diseño nuevo.
-- Formulario de seguridad de datos — respuestas en `docs/PLAY_DATA_SAFETY.md` (rama `chore/p2-privacy-data-safety`). Para que la app cumpla la política: sin Firebase Analytics ni ID de publicidad (como iOS) y los informes de fallos sin email ni uid.
+- Formulario de seguridad de datos de Play, coherente con la política de privacidad de la web.
+  - Hecho: respuestas en `docs/PLAY_DATA_SAFETY.md` (rama `chore/p2-privacy-data-safety`). Para que la app cumpla la política: sin Firebase Analytics ni ID de publicidad (como iOS) y los informes de fallos sin email ni uid.
 
 ---
 
