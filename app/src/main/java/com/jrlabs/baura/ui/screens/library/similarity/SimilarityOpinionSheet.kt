@@ -92,8 +92,10 @@ fun SimilarityOpinionSheet(
     }
 
     // Generate smart suggestions
-    val suggestions = remember(availablePerfumes, addedPerfume) {
-        generateSuggestions(addedPerfume, availablePerfumes)
+    val sameFamilyLabel = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_same_family)
+    val sameBrandLabel = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_same_brand)
+    val suggestions = remember(availablePerfumes, addedPerfume, sameFamilyLabel) {
+        generateSuggestions(addedPerfume, availablePerfumes, sameFamilyLabel, sameBrandLabel)
     }
 
     // Filter perfumes by search query
@@ -142,7 +144,7 @@ fun SimilarityOpinionSheet(
         ) {
             // Header
             SimilarityHeader(
-                title = if (currentStep == SimilarityStep.SELECT_PERFUME) "¿Te recuerda a alguno?" else "¿Qué tan similares son?",
+                title = if (currentStep == SimilarityStep.SELECT_PERFUME) androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_title_select) else androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_title_percent),
                 canGoBack = currentStep == SimilarityStep.SET_SIMILARITY,
                 onBack = { currentStep = SimilarityStep.SELECT_PERFUME },
                 onClose = onDismiss
@@ -225,7 +227,7 @@ private fun SimilarityHeader(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = "Atrás",
+                    contentDescription = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_back),
                     tint = AppColors.textPrimary,
                     modifier = Modifier.size(iconSize)
                 )
@@ -255,7 +257,7 @@ private fun SimilarityHeader(
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Cerrar",
+                contentDescription = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.search_close),
                 tint = AppColors.textPrimary,
                 modifier = Modifier.size(iconSize)
             )
@@ -345,7 +347,7 @@ private fun SelectPerfumeContent(
             placeholder = {
                 Text(
                     if (searchesCatalog) androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.similar_search_catalog)
-                    else "Buscar en tu colección..."
+                    else androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_search_collection)
                 )
             },
             leadingIcon = {
@@ -370,7 +372,7 @@ private fun SelectPerfumeContent(
         // Section header
         if (searchQuery.isBlank() && filteredPerfumes.isNotEmpty()) {
             Text(
-                text = "SUGERENCIAS",
+                text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_suggestions),
                 style = AppTypography.labelSmall.copy(
                     fontSize = 11.sp,
                     letterSpacing = 1.sp
@@ -400,9 +402,9 @@ private fun SelectPerfumeContent(
                         text = if (searchQuery.isBlank() && searchesCatalog)
                             androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.similar_search_catalog)
                         else if (searchQuery.isBlank())
-                            "No tienes otros perfumes en tu colección"
+                            androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_no_collection)
                         else
-                            "No se encontraron resultados",
+                            androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_no_results),
                         style = AppTypography.bodyMedium,
                         color = AppColors.textSecondary,
                         textAlign = TextAlign.Center,
@@ -422,7 +424,7 @@ private fun SelectPerfumeContent(
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
             Text(
-                text = "Omitir",
+                text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_skip),
                 color = AppColors.textSecondary,
                 fontWeight = FontWeight.Medium
             )
@@ -550,7 +552,7 @@ private fun SetSimilarityContent(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Comparando con:",
+                        text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_comparing_with),
                         style = AppTypography.labelSmall,
                         color = AppColors.textTertiary
                     )
@@ -582,7 +584,7 @@ private fun SetSimilarityContent(
         )
 
         Text(
-            text = SimilarityHelper.getDescription(similarityPercent),
+            text = androidx.compose.ui.res.stringResource(SimilarityHelper.getDescriptionRes(similarityPercent)),
             style = AppTypography.bodyMedium,
             color = AppColors.textSecondary,
             textAlign = TextAlign.Center,
@@ -645,7 +647,7 @@ private fun SetSimilarityContent(
                 )
             } else {
                 Text(
-                    text = "Guardar",
+                    text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_save),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp
                 )
@@ -671,7 +673,7 @@ private fun SetSimilarityContent(
                 modifier = Modifier.padding(vertical = 8.dp)
             ) {
                 Text(
-                    text = "Elegir otro perfume",
+                    text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_choose_another),
                     color = AppColors.textSecondary
                 )
             }
@@ -708,7 +710,7 @@ private fun SuccessOverlay() {
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "¡Gracias por tu opinión!",
+                text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_thanks),
                 fontFamily = FontFamily.Serif,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,
@@ -718,7 +720,7 @@ private fun SuccessOverlay() {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Tu aportación ayuda a la comunidad",
+                text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.sim_helps_community),
                 style = AppTypography.bodyMedium,
                 color = AppColors.textSecondary
             )
@@ -729,10 +731,15 @@ private fun SuccessOverlay() {
 /**
  * Generate smart suggestions based on perfume attributes
  */
-private fun generateSuggestions(
+internal fun generateSuggestions(
     addedPerfume: PerfumeMetadata,
-    collection: List<EnrichedTriedPerfume>
+    collection: List<EnrichedTriedPerfume>,
+    sameFamilyLabel: String,
+    sameBrandLabel: String
 ): List<SuggestedPerfume> {
+    // La marca del añadido es su clave ("maison_alhambra") y la de la colección su nombre ("Maison Alhambra")
+    fun brandOf(text: String) = text.lowercase().replace("_", " ").trim()
+    val addedBrand = brandOf(addedPerfume.brand)
     return collection.map { perfume ->
         var score = 0
         val reasons = mutableListOf<String>()
@@ -740,15 +747,14 @@ private fun generateSuggestions(
         // Same family (+3 points)
         if (perfume.family?.equals(addedPerfume.family, ignoreCase = true) == true) {
             score += 3
-            reasons.add("Misma familia")
+            reasons.add(sameFamilyLabel)
         }
 
         // Same brand (+1 point)
-        val addedBrand = addedPerfume.brand.lowercase()
-        if (perfume.perfumeBrand.lowercase().contains(addedBrand) ||
-            addedBrand.contains(perfume.perfumeBrand.lowercase())) {
+        val brand = brandOf(perfume.perfumeBrand)
+        if (brand.isNotEmpty() && addedBrand.isNotEmpty() && (brand.contains(addedBrand) || addedBrand.contains(brand))) {
             score += 1
-            reasons.add("Misma marca")
+            reasons.add(sameBrandLabel)
         }
 
         // Same gender (+1 point)

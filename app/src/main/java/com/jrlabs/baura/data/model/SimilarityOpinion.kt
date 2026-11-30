@@ -188,13 +188,13 @@ object SimilarityHelper {
     /**
      * Get description for a similarity percentage
      */
-    fun getDescription(percent: Int): String {
+    fun getDescriptionRes(percent: Int): Int {
         return when (percent) {
-            in 0..25 -> "Solo un ligero parecido"
-            in 26..50 -> "Comparten algunas características"
-            in 51..75 -> "Bastante similares"
-            in 76..90 -> "Muy similares, casi gemelos"
-            else -> "Prácticamente idénticos"
+            in 0..25 -> com.jrlabs.baura.R.string.sim_desc_slight
+            in 26..50 -> com.jrlabs.baura.R.string.sim_desc_some
+            in 51..75 -> com.jrlabs.baura.R.string.sim_desc_quite
+            in 76..90 -> com.jrlabs.baura.R.string.sim_desc_very
+            else -> com.jrlabs.baura.R.string.sim_desc_identical
         }
     }
 

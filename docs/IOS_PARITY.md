@@ -94,7 +94,7 @@ Encontradas en las revisiones de P0:
    - Votos de duración y estela combinados con la estimación de la web.
    - Un voto por usuario y perfume.
    - Los agregados los calculan las Cloud Functions (codebase `community-ratings`). La app solo escribe la opinión del usuario.
-4. **Perfumes similares** — hecho (ramas `feature/p1.4a-similarity-score` y `feature/p1.4b-similar-to-votes`). Puntuación normalizada, "Mismas notas" y "Se parece a…" en la ficha de los probados (votar, ver, cambiar y quitar). El selector busca en todo el catálogo por palabras. Pendiente: los textos fijos en español de `SimilarityOpinionSheet` (sin inglés).
+4. **Perfumes similares** — hecho (ramas `feature/p1.4a-similarity-score` y `feature/p1.4b-similar-to-votes`). Puntuación normalizada, "Mismas notas" y "Se parece a…" en la ficha de los probados (votar, ver, cambiar y quitar). El selector busca en todo el catálogo por palabras. Los textos de `SimilarityOpinionSheet` ya están en recursos (es/en; rama `fix/similarity-sheet-strings`).
    - Puntuación normalizada de 0 a 100, etiqueta "Mismas notas" y botón "Similar a…" en los probados para votar, ver, cambiar o quitar el voto.
    - El buscador del selector busca por palabras.
    - iOS: `Views/PerfumeDetail/SimilarPerfumesView.swift`, `Services/SimilarityOpinionService.swift`.

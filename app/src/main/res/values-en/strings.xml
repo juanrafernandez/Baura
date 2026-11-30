@@ -413,4 +413,26 @@
     <string name="password_err_number">Password must include at least one number</string>
     <string name="password_err_too_long">Password is too long</string>
     <string name="passwords_do_not_match">Passwords do not match</string>
+
+    <!-- Hoja "Se parece a" -->
+    <string name="sim_title_select">Which perfume does it remind you of?</string>
+    <string name="sim_title_percent">How similar are they?</string>
+    <string name="sim_back">Back</string>
+    <string name="sim_search_collection">Search your collection…</string>
+    <string name="sim_suggestions">SUGGESTIONS</string>
+    <string name="sim_no_collection">You have no other perfumes in your collection</string>
+    <string name="sim_no_results">No results found</string>
+    <string name="sim_skip">Skip</string>
+    <string name="sim_comparing_with">Comparing with:</string>
+    <string name="sim_save">Save</string>
+    <string name="sim_choose_another">Choose another perfume</string>
+    <string name="sim_thanks">Thanks for your contribution</string>
+    <string name="sim_helps_community">Your contribution helps the community</string>
+    <string name="sim_same_family">Same family</string>
+    <string name="sim_same_brand">Same brand</string>
+    <string name="sim_desc_slight">Just a slight resemblance</string>
+    <string name="sim_desc_some">They share some traits</string>
+    <string name="sim_desc_quite">Quite similar</string>
+    <string name="sim_desc_very">Very similar, almost twins</string>
+    <string name="sim_desc_identical">Practically identical</string>
 </resources>
