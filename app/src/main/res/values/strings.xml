@@ -392,4 +392,15 @@
     <string name="similar_done">Listo</string>
     <string name="similar_remove_vote">Quitar voto</string>
     <string name="similar_search_catalog">Busca cualquier perfume por nombre o marca</string>
+
+    <!-- Ficha: probado y deseado (P1.5) -->
+    <string name="detail_mark_tried">Marcar como probado</string>
+    <string name="detail_remove_tried_title">¿Quitar de probados?</string>
+    <string name="detail_remove_tried_with_opinion">Perderás tu opinión sobre este perfume (valoración, impresiones y comentarios). No se puede deshacer.</string>
+    <string name="detail_remove_tried_message">Este perfume se quitará de tu lista de probados.</string>
+    <string name="detail_remove_tried_confirm">Quitar</string>
+    <string name="detail_opinion_message">Ya está en tus perfumes probados. Cuéntanos qué te ha parecido para mejorar tus recomendaciones. También puedes hacerlo más tarde desde esta pantalla.</string>
+    <string name="detail_remove_wishlist_title">Eliminar de Lista de Deseos</string>
+    <string name="detail_remove_wishlist_message">¿Estás seguro de que deseas eliminar este perfume de tu lista de deseos?</string>
+    <string name="detail_remove_wishlist_confirm">Eliminar</string>
 </resources>

@@ -98,7 +98,7 @@ Encontradas en las revisiones de P0:
    - Puntuación normalizada de 0 a 100, etiqueta "Mismas notas" y botón "Similar a…" en los probados para votar, ver, cambiar o quitar el voto.
    - El buscador del selector busca por palabras.
    - iOS: `Views/PerfumeDetail/SimilarPerfumesView.swift`, `Services/SimilarityOpinionService.swift`.
-5. **Ficha del perfume:**
+5. **Ficha del perfume** — hecho (rama `feature/p1.5-detail-tried`). `PerfumeLibraryViewModel` escucha en vivo probados y deseos y lo usan las tres pantallas que muestran la ficha.
    - Marcar como probado desde la ficha (y quitarlo de la lista de deseos).
    - Probado y deseado son excluyentes.
    - Tras marcarlo como probado, se ofrece añadir una opinión.
