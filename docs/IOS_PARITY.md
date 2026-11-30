@@ -112,7 +112,7 @@ Encontradas en las revisiones de P0:
    - La tercera pestaña se llama **"Perfiles"** (antes "Test"), con icono de persona y cabecera "MIS PERFILES".
    - Mi Colección lleva un icono de frasco.
    - La pestaña seleccionada va en dorado (`brandAccent`).
-8. **Registro:** requisitos de la contraseña como lista que se marca en vivo.
+8. **Registro** — hecho (rama `feature/p1.8-password-requirements`): requisitos de la contraseña como lista que se marca en vivo (`PasswordRules`, los de iOS: 8 caracteres, mayúscula, minúscula y número).
 9. **Datos honestos:** sin duración o estela, mostrar "No especificado" (nunca inventar un valor). Las keys de perfume se toman del catálogo, no se reconstruyen con marca y nombre.
 
 ## P2 — Publicación

@@ -407,4 +407,19 @@
     <!-- Cabeceras de pestaña (P1.7) -->
     <string name="header_my_profiles">MIS PERFILES</string>
     <string name="header_my_collection">MI COLECCIÓN</string>
+
+    <!-- Requisitos de la contraseña (P1.8) -->
+    <string name="password_needs">Tu contraseña necesita:</string>
+    <string name="password_req_length">Mínimo %1$d caracteres</string>
+    <string name="password_req_uppercase">Una mayúscula</string>
+    <string name="password_req_lowercase">Una minúscula</string>
+    <string name="password_req_number">Un número</string>
+    <string name="password_req_met">Cumplido</string>
+    <string name="password_req_not_met">Pendiente</string>
+    <string name="password_err_length">La contraseña debe tener al menos %1$d caracteres</string>
+    <string name="password_err_uppercase">La contraseña debe incluir al menos una mayúscula</string>
+    <string name="password_err_lowercase">La contraseña debe incluir al menos una minúscula</string>
+    <string name="password_err_number">La contraseña debe incluir al menos un número</string>
+    <string name="password_err_too_long">La contraseña es demasiado larga</string>
+    <string name="passwords_do_not_match">Las contraseñas no coinciden</string>
 </resources>
