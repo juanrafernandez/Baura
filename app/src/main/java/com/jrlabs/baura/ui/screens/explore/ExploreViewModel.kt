@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -37,14 +39,42 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
+    private var searchJob: Job? = null
+
+    /** Se filtra cuando se deja de escribir un momento, no en cada letra (como iOS) */
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        filterResults()
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(ExploreFilterRules.SEARCH_DEBOUNCE_MS)
+            filterResults()
+        }
     }
 
     fun clearSearch() {
+        searchJob?.cancel()
         _uiState.update { it.copy(searchQuery = "") }
         filterResults()
+    }
+
+    /**
+     * Deslizar hacia abajo: trae lo cambiado en Firestore (perfumes nuevos o corregidos, borrados y notas
+     * del día) aunque la app lleve tiempo abierta, y vuelve a filtrar (como iOS)
+     */
+    fun refresh() {
+        if (_uiState.value.isRefreshing) return
+        _uiState.update { it.copy(isRefreshing = true) }
+        viewModelScope.launch {
+            try {
+                val changed = metadataIndexManager.syncIncrementalChanges()
+                AppLogger.info("ExploreVM", "Pull to refresh: ${changed.size} perfumes changed")
+            } catch (e: Exception) {
+                AppLogger.error("ExploreVM", "Pull to refresh failed", e)
+            }
+            allPerfumes = metadataIndexManager.getAllMetadata()
+            _uiState.update { it.copy(isRefreshing = false) }
+            filterResults()
+        }
     }
 
     // Filter toggles
@@ -172,11 +202,10 @@ class ExploreViewModel @Inject constructor(
                     }
                 } ?: true
 
-                // 4. Season filter
-                val matchesSeason = state.selectedFilters["Temporada"]?.let { seasons ->
-                    if (seasons.isEmpty()) true
-                    else perfume.recommendedSeason?.any { s -> seasons.contains(s) } == true
-                } ?: true
+                // 4. Season filter (los de todo el año encajan con cualquier estación)
+                val matchesSeason = ExploreFilterRules.matchesSeason(
+                    perfume.recommendedSeason, state.selectedFilters["Temporada"].orEmpty()
+                )
 
                 // 5. Presencia (Presence/Sillage) filter - iOS uses "Presencia" as key
                 val matchesPresence = state.selectedFilters["Presencia"]?.let { presences ->
@@ -265,17 +294,14 @@ class ExploreViewModel @Inject constructor(
                 SortOrder.NAME_DESC -> filtered.sortedByDescending { it.name }
             }
 
-            // Debug: Log filtered results and their image URLs
-            val limitedResults = sorted.take(100)
-            AppLogger.info("ExploreVM", "Filtered results: ${limitedResults.size}")
-            limitedResults.take(5).forEach { p ->
-                AppLogger.info("ExploreVM", "Result: ${p.name}, imageURL: ${p.imageURL}")
-            }
+            // Todos los resultados, como iOS: la cuadrícula solo dibuja los visibles y el contador es real
+            // (antes se cortaba en 100 y ponía "100 perfumes encontrados" aunque hubiera más)
+            AppLogger.debug("ExploreVM", "Filtered results: ${sorted.size}")
 
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    perfumes = limitedResults
+                    perfumes = sorted
                 )
             }
         }
@@ -302,7 +328,8 @@ data class ExploreUiState(
     val sortOrder: SortOrder = SortOrder.NONE,
     val error: String? = null,
     // Popularity range slider (0-10, like iOS)
-    val popularityRange: ClosedFloatingPointRange<Float> = 0f..10f
+    val popularityRange: ClosedFloatingPointRange<Float> = 0f..10f,
+    val isRefreshing: Boolean = false
 ) {
     companion object {
         val DEFAULT_POPULARITY_RANGE = 0f..10f

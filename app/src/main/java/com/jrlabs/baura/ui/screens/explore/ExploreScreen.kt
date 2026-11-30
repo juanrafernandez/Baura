@@ -1,5 +1,6 @@
 package com.jrlabs.baura.ui.screens.explore
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -100,107 +101,114 @@ fun ExploreScreen(
             )
 
             // Lazy grid content - loads images as they become visible
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = AppSpacing.screenHorizontal),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = 80.dp)
+            // Deslizar hacia abajo trae los cambios del catálogo (como iOS)
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize()
             ) {
-                // Filter Section (expandable) - full width
-                item(span = { GridItemSpan(2) }) {
-                    AnimatedVisibility(
-                        visible = uiState.isFilterExpanded,
-                        enter = expandVertically(),
-                        exit = shrinkVertically()
-                    ) {
-                        ExploreFilterSection(
-                            selectedFilters = uiState.selectedFilters,
-                            expandedAccordions = uiState.expandedAccordions,
-                            onToggleFilter = { category, option -> viewModel.toggleFilter(category, option) },
-                            onToggleAccordion = { accordion, expanded -> viewModel.toggleAccordion(accordion, expanded) },
-                            popularityRange = uiState.popularityRange,
-                            onPopularityRangeChange = { viewModel.updatePopularityRange(it) }
-                        )
-                    }
-                }
-
-                // Results header or empty states - full width
-                item(span = { GridItemSpan(2) }) {
-                    when {
-                        uiState.isLoading -> {
-                            // Loading shimmer will be shown in grid items below
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                        !uiState.hasActiveSearchOrFilters && uiState.perfumes.isEmpty() -> {
-                            ExploreEmptyState(
-                                title = stringResource(R.string.explore_empty_title),
-                                message = stringResource(R.string.explore_empty_message)
-                            )
-                        }
-                        uiState.hasActiveSearchOrFilters && uiState.perfumes.isEmpty() -> {
-                            ExploreEmptyState(
-                                title = stringResource(R.string.explore_no_results_title),
-                                message = stringResource(R.string.explore_no_results_message)
-                            )
-                        }
-                        uiState.perfumes.isNotEmpty() -> {
-                            Text(
-                                text = stringResource(R.string.perfumes_found, uiState.perfumes.size),
-                                fontSize = 12.sp,
-                                color = AppColors.textSecondary
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = AppSpacing.screenHorizontal),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(bottom = 80.dp)
+                ) {
+                    // Filter Section (expandable) - full width
+                    item(span = { GridItemSpan(2) }) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = uiState.isFilterExpanded,
+                            enter = expandVertically(),
+                            exit = shrinkVertically()
+                        ) {
+                            ExploreFilterSection(
+                                selectedFilters = uiState.selectedFilters,
+                                expandedAccordions = uiState.expandedAccordions,
+                                onToggleFilter = { category, option -> viewModel.toggleFilter(category, option) },
+                                onToggleAccordion = { accordion, expanded -> viewModel.toggleAccordion(accordion, expanded) },
+                                popularityRange = uiState.popularityRange,
+                                onPopularityRangeChange = { viewModel.updatePopularityRange(it) }
                             )
                         }
                     }
-                }
 
-                // Loading shimmer grid
-                if (uiState.isLoading) {
-                    items(6) {
-                        ShimmerCard(modifier = Modifier.fillMaxWidth())
-                    }
-                }
-
-                // Perfume cards - lazy loaded as they become visible
-                if (!uiState.isLoading && uiState.perfumes.isNotEmpty()) {
-                    items(
-                        items = uiState.perfumes,
-                        key = { it.id }
-                    ) { perfume ->
-                        // Map family to display name
-                        val familyDisplayName = when (perfume.family.lowercase()) {
-                            "woody" -> "Woody"
-                            "oriental" -> "Oriental"
-                            "floral" -> "Floral"
-                            "fresh" -> "Fresh"
-                            "citrus" -> "Citrus"
-                            "aromatic" -> "Aromatic"
-                            "fougere" -> "Fougère"
-                            "chypre" -> "Chypre"
-                            "aquatic" -> "Aquatic"
-                            "gourmand" -> "Gourmand"
-                            else -> perfume.family.replaceFirstChar { it.uppercase() }
+                    // Results header or empty states - full width
+                    item(span = { GridItemSpan(2) }) {
+                        when {
+                            uiState.isLoading -> {
+                                // Loading shimmer will be shown in grid items below
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            !uiState.hasActiveSearchOrFilters && uiState.perfumes.isEmpty() -> {
+                                ExploreEmptyState(
+                                    title = stringResource(R.string.explore_empty_title),
+                                    message = stringResource(R.string.explore_empty_message)
+                                )
+                            }
+                            uiState.hasActiveSearchOrFilters && uiState.perfumes.isEmpty() -> {
+                                ExploreEmptyState(
+                                    title = stringResource(R.string.explore_no_results_title),
+                                    message = stringResource(R.string.explore_no_results_message)
+                                )
+                            }
+                            uiState.perfumes.isNotEmpty() -> {
+                                Text(
+                                    text = stringResource(R.string.perfumes_found, uiState.perfumes.size),
+                                    fontSize = 12.sp,
+                                    color = AppColors.textSecondary
+                                )
+                            }
                         }
+                    }
 
-                        // La nota viva o la popularity; sin ninguna, no se muestra (no se inventa un 10)
-                        val displayRating = perfume.currentRating
+                    // Loading shimmer grid
+                    if (uiState.isLoading) {
+                        items(6) {
+                            ShimmerCard(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
 
-                        PerfumeCompactCard(
-                            name = perfume.name,
-                            brand = perfume.brand.replace("_", " ")
-                                .split(" ")
-                                .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } },
-                            imageUrl = perfume.imageURL,
-                            onClick = { onNavigateToPerfumeDetail(perfume.id) },
-                            modifier = Modifier.fillMaxWidth(),
-                            rating = displayRating ?: 0.0,
-                            showRating = displayRating != null,
-                            ratingBadgeType = RatingBadgeType.STAR,
-                            family = familyDisplayName,
-                            imageHeight = 130
-                        )
+                    // Perfume cards - lazy loaded as they become visible
+                    if (!uiState.isLoading && uiState.perfumes.isNotEmpty()) {
+                        items(
+                            items = uiState.perfumes,
+                            key = { it.id }
+                        ) { perfume ->
+                            // Map family to display name
+                            val familyDisplayName = when (perfume.family.lowercase()) {
+                                "woody" -> "Woody"
+                                "oriental" -> "Oriental"
+                                "floral" -> "Floral"
+                                "fresh" -> "Fresh"
+                                "citrus" -> "Citrus"
+                                "aromatic" -> "Aromatic"
+                                "fougere" -> "Fougère"
+                                "chypre" -> "Chypre"
+                                "aquatic" -> "Aquatic"
+                                "gourmand" -> "Gourmand"
+                                else -> perfume.family.replaceFirstChar { it.uppercase() }
+                            }
+
+                            // La nota viva o la popularity; sin ninguna, no se muestra (no se inventa un 10)
+                            val displayRating = perfume.currentRating
+
+                            PerfumeCompactCard(
+                                name = perfume.name,
+                                brand = perfume.brand.replace("_", " ")
+                                    .split(" ")
+                                    .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } },
+                                imageUrl = perfume.imageURL,
+                                onClick = { onNavigateToPerfumeDetail(perfume.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                rating = displayRating ?: 0.0,
+                                showRating = displayRating != null,
+                                ratingBadgeType = RatingBadgeType.STAR,
+                                family = familyDisplayName,
+                                imageHeight = 130
+                            )
+                        }
                     }
                 }
             }
@@ -521,7 +529,7 @@ private fun ExploreFilterSection(
         FilterAccordionItem(
             title = stringResource(R.string.filter_season),
             accordion = FilterAccordion.SEASON,
-            options = listOf("spring", "summer", "autumn", "winter", "all", "none"),
+            options = ExploreFilterRules.SEASON_OPTIONS,
             displayNames = seasonDisplayNames,
             selectedOptions = selectedFilters["Temporada"] ?: emptyList(),
             isExpanded = FilterAccordion.SEASON in expandedAccordions,
@@ -533,7 +541,7 @@ private fun ExploreFilterSection(
         FilterAccordionItem(
             title = stringResource(R.string.filter_presence),
             accordion = FilterAccordion.PRESENCE,
-            options = listOf("intimate", "moderate", "notable", "powerful", "overwhelming"),
+            options = ExploreFilterRules.PRESENCE_OPTIONS,
             displayNames = presenceDisplayNames,
             selectedOptions = selectedFilters["Presencia"] ?: emptyList(),
             isExpanded = FilterAccordion.PRESENCE in expandedAccordions,

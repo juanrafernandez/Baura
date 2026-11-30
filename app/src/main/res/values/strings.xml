@@ -147,8 +147,8 @@
     <!-- Filter options - Popularity slider (like iOS) -->
     <string name="filter_popularity_selected">Popularidad seleccionada: %1$d - %2$d</string>
     <!-- Filter options - Segment (iOS: mainstream, designer, niche, indie) -->
-    <string name="filter_mainstream">Mainstream</string>
-    <string name="filter_designer">Designer</string>
+    <string name="filter_mainstream">Comercial</string>
+    <string name="filter_designer">Diseñador</string>
     <string name="filter_niche">Nicho</string>
     <string name="filter_indie">Indie</string>
     <!-- Filter options - Popularity -->

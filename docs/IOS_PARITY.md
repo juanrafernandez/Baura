@@ -103,7 +103,7 @@ Encontradas en las revisiones de P0:
    - Probado y deseado son excluyentes.
    - Tras marcarlo como probado, se ofrece añadir una opinión.
    - Se confirma antes de quitarlo de probados.
-6. **Explorar:**
+6. **Explorar** — hecho (rama `feature/p1.6-explore`). Android ya filtraba sobre el índice. Añadido: deslizar para refrescar con el sync incremental, búsqueda con espera de 250 ms, estela y estación con los valores del catálogo, segmento en español. Quitado el corte a 100 resultados.
    - Filtrar sobre el índice de metadata, no sobre el catálogo completo.
    - Pull to refresh trae los cambios del catálogo.
    - Opciones de filtro en español, y el filtro de estela debe funcionar.
