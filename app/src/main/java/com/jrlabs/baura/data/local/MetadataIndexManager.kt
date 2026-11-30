@@ -53,9 +53,11 @@ class MetadataIndexManager(
     /** true si el índice guardado es de la versión actual (si no, [getMetadataIndex] lo descarga entero) */
     suspend fun hasCurrentIndex(): Boolean = store.getIndexVersion() >= CURRENT_INDEX_VERSION
 
-    /** true si hay índice en memoria o en disco (no lee Firestore) */
-    suspend fun hasCachedIndex(): Boolean =
-        memoryCache?.isNotEmpty() == true || store.loadIndex()?.isNotEmpty() == true
+    /**
+     * true si hay índice en memoria o en disco (no lee Firestore). No lo carga: antes se leía e interpretaba
+     * el índice entero (unos 14 MB) solo para saber si existía, justo antes de cargarlo de verdad al arrancar
+     */
+    suspend fun hasCachedIndex(): Boolean = memoryCache?.isNotEmpty() == true || store.hasIndex()
 
     /**
      * Índice completo (memoria → disco → Firestore). Lanza excepción si hay que descargarlo y falla.
