@@ -181,6 +181,9 @@
         <item quantity="one">según %d usuario</item>
         <item quantity="other">según %d usuarios</item>
     </plurals>
+
+    <!-- Perfumes similares (P1.4) -->
+    <string name="similar_same_notes">Mismas notas</string>
     <string name="similar_to_button">Se parece a…</string>
     <string name="similar_to_button_count">Se parece a… (%1$d)</string>
     <string name="similar_to_title">Se parece a</string>
