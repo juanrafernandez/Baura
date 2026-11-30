@@ -113,7 +113,7 @@ Encontradas en las revisiones de P0:
    - Mi Colección lleva un icono de frasco.
    - La pestaña seleccionada va en dorado (`brandAccent`).
 8. **Registro** — hecho (rama `feature/p1.8-password-requirements`): requisitos de la contraseña como lista que se marca en vivo (`PasswordRules`, los de iOS: 8 caracteres, mayúscula, minúscula y número).
-9. **Datos honestos:** sin duración o estela, mostrar "No especificado" (nunca inventar un valor). Las keys de perfume se toman del catálogo, no se reconstruyen con marca y nombre.
+9. **Datos honestos** — hecho (rama `feature/p1.9-honest-data`; la ficha y Explorar ya en P1.3). sin duración o estela, mostrar "No especificado" (nunca inventar un valor). Las keys de perfume se toman del catálogo, no se reconstruyen con marca y nombre.
 
 ## P2 — Publicación
 - `versionCode` y `versionName`: hoy son 1 y 1.0.0.

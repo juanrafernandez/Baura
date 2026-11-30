@@ -499,6 +499,8 @@ object RecommendationScoring {
             "powerful" to 4, "extreme" to 4, "very_intense" to 4
         )
 
+        // Perfume sin datos de estela: mitad de puntos (ni premia ni castiga lo que no sabemos), como iOS
+        if (perfumePresence.isNullOrEmpty() && !profilePresence.isNullOrEmpty()) return maxPoints * 0.5
         if (profilePresence.isNullOrEmpty() || perfumePresence.isNullOrEmpty()) return 0.0
 
         val profileLevel = presenceScale[profilePresence.lowercase()] ?: return 0.0
