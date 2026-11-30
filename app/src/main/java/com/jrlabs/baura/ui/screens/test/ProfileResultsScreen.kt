@@ -1,5 +1,7 @@
 package com.jrlabs.baura.ui.screens.test
 
+import androidx.compose.ui.res.stringResource
+import com.jrlabs.baura.R
 import com.jrlabs.baura.data.model.currentRating
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -97,12 +99,11 @@ fun ProfileResultsScreen(
 
     // Convert recommendations to PerfumeWithScore for AllPerfumesScreen
     val perfumesWithScores = remember(recommendations, uiState.perfumesCache) {
-        recommendations.map { rec ->
-            val perfume = uiState.perfumesCache[rec.perfumeId] ?: createPerfumeFromRecommendation(rec)
-            PerfumeWithScore(
-                perfume = perfume,
-                score = rec.matchPercentage
-            )
+        // Solo los que están en el catálogo: un perfume borrado no se muestra con marca y nombre inventados
+        recommendations.mapNotNull { rec ->
+            uiState.perfumesCache[rec.perfumeId]?.let { perfume ->
+                PerfumeWithScore(perfume = perfume, score = rec.matchPercentage)
+            }
         }
     }
 
@@ -197,8 +198,10 @@ fun ProfileResultsScreen(
                 }
 
                 // Recommendation cards (excluding dismissed)
+                // Ya cargado el catálogo, solo los que existen en él (sin datos inventados)
                 val visibleRecommendations = recommendations
                     .filter { !dismissedIds.contains(it.perfumeId) }
+                    .filter { uiState.isLoading || uiState.perfumesCache.containsKey(it.perfumeId) }
                     .take(10)
 
                 itemsIndexed(visibleRecommendations) { index, recommendation ->
@@ -305,9 +308,8 @@ fun ProfileResultsScreen(
 
     // Perfume Detail Dialog
     selectedRecommendation?.let { recommendation ->
-        // Use cached perfume data if available, otherwise create basic perfume from recommendation
-        val perfumeForDetail = uiState.perfumesCache[recommendation.perfumeId]
-            ?: createPerfumeFromRecommendation(recommendation)
+        // Solo con el perfume del catálogo (antes se inventaba marca y nombre partiendo la key)
+        val perfumeForDetail = uiState.perfumesCache[recommendation.perfumeId] ?: return@let
 
         EdgeToEdgeDialog(
             onDismissRequest = { selectedRecommendation = null },
@@ -370,23 +372,6 @@ fun ProfileResultsScreen(
  * Create a basic Perfume from a RecommendedPerfume
  * In production, this would fetch the full perfume from the database
  */
-private fun createPerfumeFromRecommendation(recommendation: RecommendedPerfume): Perfume {
-    val parts = recommendation.perfumeId.split("_")
-    val brand = parts.firstOrNull() ?: ""
-    val name = if (parts.size > 1) {
-        parts.drop(1).joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
-    } else {
-        recommendation.perfumeId
-    }
-
-    return Perfume(
-        id = recommendation.perfumeId,
-        key = recommendation.perfumeId,
-        name = name,
-        brand = brand,
-        brandName = brand.replaceFirstChar { it.uppercase() }
-    )
-}
 
 /**
  * Profile Header - Editorial style header with profile info (no border, matches iOS)
@@ -499,12 +484,14 @@ private fun CharacteristicsGrid(profile: UnifiedProfile) {
             )
             CharacteristicItem(
                 title = "Presencia",
-                value = getPresenceDisplayName(profile.metadata.presencePreference),
+                value = getPresenceDisplayName(profile.metadata.presencePreference)
+                    ?: stringResource(R.string.not_specified),
                 modifier = Modifier.weight(1f)
             )
             CharacteristicItem(
                 title = "Duración",
-                value = getDurationDisplayName(profile.metadata.durationPreference?.firstOrNull()),
+                value = getDurationDisplayName(profile.metadata.durationPreference?.firstOrNull())
+                    ?: stringResource(R.string.not_specified),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -687,7 +674,8 @@ private fun RecommendationCard(
                 ) {
                     // Perfume name
                     Text(
-                        text = perfume?.name ?: formatPerfumeName(recommendation.perfumeId),
+                        // Mientras carga, vacío: no se adivina el nombre a partir de la key
+                        text = perfume?.name.orEmpty(),
                         fontFamily = FontFamily.Serif,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
@@ -698,8 +686,7 @@ private fun RecommendationCard(
 
                     // Brand
                     Text(
-                        text = perfume?.brandName?.ifEmpty { perfume.brand }
-                            ?: formatBrandName(recommendation.perfumeId),
+                        text = perfume?.brandName?.ifEmpty { perfume.brand }.orEmpty(),
                         fontSize = 14.sp,
                         color = AppColors.textSecondary
                     )
@@ -860,24 +847,24 @@ private fun getGenderDisplayName(gender: String): String {
     }
 }
 
-private fun getPresenceDisplayName(presence: String?): String {
+/** null si el perfil no tiene el dato: se muestra "No especificado", nunca un valor inventado */
+private fun getPresenceDisplayName(presence: String?): String? {
     return when (presence?.lowercase()) {
         "intimate" -> "Íntima"
         "moderate" -> "Moderada"
         "notable" -> "Notable"
-        "powerful" -> "Potente"
-        "overwhelming" -> "Abrumadora"
-        else -> "Moderada"
+        "powerful", "overwhelming" -> "Potente"
+        else -> null
     }
 }
 
-private fun getDurationDisplayName(duration: String?): String {
+private fun getDurationDisplayName(duration: String?): String? {
     return when (duration?.lowercase()) {
         "short" -> "Corta"
         "moderate" -> "Moderada"
         "long" -> "Larga"
         "very_long" -> "Muy Larga"
-        else -> "Moderada"
+        else -> null
     }
 }
 
@@ -917,22 +904,6 @@ private fun getPriceRangeDisplayName(prices: List<String>?): String {
         }
         "${sorted.first()}-${sorted.last()}"
     }
-}
-
-private fun formatPerfumeName(perfumeId: String): String {
-    // Extract name from perfumeId like "dior_sauvage_elixir" -> "Sauvage Elixir"
-    val parts = perfumeId.split("_")
-    return if (parts.size > 1) {
-        parts.drop(1).joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
-    } else {
-        perfumeId.replaceFirstChar { it.uppercase() }
-    }
-}
-
-private fun formatBrandName(perfumeId: String): String {
-    // Extract brand from perfumeId like "dior_sauvage_elixir" -> "Dior"
-    val parts = perfumeId.split("_")
-    return parts.firstOrNull()?.replaceFirstChar { it.uppercase() } ?: ""
 }
 
 /**
