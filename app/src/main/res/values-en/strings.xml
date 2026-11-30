@@ -372,4 +372,7 @@
         <item quantity="one">according to %d user</item>
         <item quantity="other">according to %d users</item>
     </plurals>
+
+    <!-- Perfumes similares (P1.4) -->
+    <string name="similar_same_notes">Same notes</string>
 </resources>
