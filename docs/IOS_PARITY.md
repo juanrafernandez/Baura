@@ -117,7 +117,7 @@ Encontradas en las revisiones de P0:
 
 ## P2 — Publicación
 - `versionCode` y `versionName` — hecho (rama `chore/p2-version`): `versionName` = el de iOS (1.2.3) y `versionCode` = 1 para la primera subida; sube en 1 en cada subida a Play.
-- Ficha de Google Play: hay capturas y gráficos en `play_store_*`, pero están desactualizados respecto al diseño nuevo.
+- Ficha de Google Play — capturas nuevas (rama `chore/p2-play-screenshots`): 8 en `play_store_screenshots/phone/`, en español, 1080×2160 (Play no admite un lado de más del doble del otro: las de 1080×2400 se rechazaban). El gráfico destacado (`play_store_feature_graphic*.png`, solo logo y lema) sigue valiendo. Para repetirlas: app en español con la cuenta `baura.uitest2`, recortar 130 px arriba y 110 abajo.
 - Formulario de seguridad de datos de Play, coherente con la política de privacidad de la web.
 
 ---
