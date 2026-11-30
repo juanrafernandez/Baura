@@ -242,6 +242,14 @@ class MetadataIndexManagerTest {
         assertThat(manager.latestCatalogChange()).isEqualTo(3_000_000L)
     }
 
+    @Test
+    fun `knowing there is a cached index does not load it`() = test {
+        assertThat(manager.hasCachedIndex()).isFalse()
+        givenSyncedIndex(meta("a"))
+        assertThat(manager.hasCachedIndex()).isTrue()
+        assertThat(store.loads).isEqualTo(0)
+    }
+
     // MARK: - SyncCursor
 
     @Test
@@ -281,7 +289,9 @@ class MetadataIndexManagerTest {
         var failSaves = false
         var saves = 0
 
-        override suspend fun loadIndex() = index
+        var loads = 0
+        override suspend fun loadIndex(): List<PerfumeMetadata>? { loads++; return index }
+        override suspend fun hasIndex() = !index.isNullOrEmpty()
         override suspend fun saveIndex(index: List<PerfumeMetadata>): Boolean {
             if (failSaves) return false
             saves++

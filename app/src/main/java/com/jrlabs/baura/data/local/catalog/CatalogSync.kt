@@ -52,6 +52,9 @@ interface CatalogRemoteSource {
 interface CatalogLocalStore {
     suspend fun loadIndex(): List<PerfumeMetadata>?
 
+    /** Hay un índice guardado con algún perfume, sin leerlo ni interpretarlo entero */
+    suspend fun hasIndex(): Boolean
+
     /** false si no se pudo escribir en disco (en ese caso los cursores no deben avanzar). */
     suspend fun saveIndex(index: List<PerfumeMetadata>): Boolean
     suspend fun clearIndex()

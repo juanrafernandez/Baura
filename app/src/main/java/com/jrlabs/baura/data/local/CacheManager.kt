@@ -189,6 +189,11 @@ class CacheManager @Inject constructor(
 
     override suspend fun loadIndex(): List<PerfumeMetadata>? = load(KEY_PERFUME_METADATA)
 
+    /** Mira el archivo, no lo lee: una lista vacía guardada ocupa 2 bytes ("[]") */
+    override suspend fun hasIndex(): Boolean = mutex.withLock {
+        File(cacheDir, "$KEY_PERFUME_METADATA.json").let { it.exists() && it.length() > EMPTY_LIST_BYTES }
+    }
+
     override suspend fun saveIndex(index: List<PerfumeMetadata>): Boolean = save(index, KEY_PERFUME_METADATA)
 
     override suspend fun clearIndex() = delete(KEY_PERFUME_METADATA)
@@ -282,6 +287,7 @@ class CacheManager @Inject constructor(
 
         // Cache keys
         const val KEY_PERFUME_METADATA = "perfume_metadata_index"
+        private const val EMPTY_LIST_BYTES = 2L
         const val KEY_BRANDS = "brands_cache"
         const val KEY_FAMILIES = "families_cache"
         const val KEY_NOTES = "notes_cache"
