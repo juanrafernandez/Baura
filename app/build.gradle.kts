@@ -117,7 +117,8 @@ dependencies {
 
     // Firebase
     implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.analytics)
+    // Sin Firebase Analytics, como iOS: la política de privacidad dice que la app no incluye analítica de
+    // comportamiento (y Analytics añadía el ID de publicidad)
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.storage)
@@ -138,6 +139,9 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
+    // ProcessCameraProvider devuelve un ListenableFuture de Guava. Guava ya viene con Firestore (gRPC) en
+    // ejecución; se declara la misma versión para compilar (antes llegaba de rebote con Firebase Analytics)
+    implementation(libs.guava)
     implementation(libs.mlkit.text.recognition)
 
     // Google Sign-In
