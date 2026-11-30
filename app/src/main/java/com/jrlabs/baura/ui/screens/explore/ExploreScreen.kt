@@ -176,20 +176,8 @@ fun ExploreScreen(
                             items = uiState.perfumes,
                             key = { it.id }
                         ) { perfume ->
-                            // Map family to display name
-                            val familyDisplayName = when (perfume.family.lowercase()) {
-                                "woody" -> "Woody"
-                                "oriental" -> "Oriental"
-                                "floral" -> "Floral"
-                                "fresh" -> "Fresh"
-                                "citrus" -> "Citrus"
-                                "aromatic" -> "Aromatic"
-                                "fougere" -> "Fougère"
-                                "chypre" -> "Chypre"
-                                "aquatic" -> "Aquatic"
-                                "gourmand" -> "Gourmand"
-                                else -> perfume.family.replaceFirstChar { it.uppercase() }
-                            }
+                            // Nombre de la familia en el idioma de la app (antes, fijo en inglés)
+                            val familyDisplayName = com.jrlabs.baura.utils.getLocalizedFamilyName(perfume.family)
 
                             // La nota viva o la popularity; sin ninguna, no se muestra (no se inventa un 10)
                             val displayRating = perfume.currentRating

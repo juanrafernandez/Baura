@@ -114,7 +114,7 @@ class LibraryViewModel @Inject constructor(
             EnrichedTriedPerfume(
                 perfumeId = item.perfumeId,
                 perfumeName = metadata?.name ?: item.perfumeName ?: item.perfumeId.replace("_", " "),
-                perfumeBrand = metadata?.brand ?: item.perfumeBrand ?: "",
+                perfumeBrand = metadata?.toPerfume()?.brandName ?: item.perfumeBrand ?: "", // nombre de la marca, no su clave
                 perfumeImageURL = metadata?.imageURL ?: item.perfumeImageURL,
                 family = metadata?.family,
                 perfumeGender = metadata?.gender,
@@ -147,7 +147,7 @@ class LibraryViewModel @Inject constructor(
             EnrichedWishlistItem(
                 perfumeId = item.perfumeId,
                 perfumeName = metadata?.name ?: item.perfumeName ?: item.perfumeId.replace("_", " "),
-                perfumeBrand = metadata?.brand ?: item.perfumeBrand ?: "",
+                perfumeBrand = metadata?.toPerfume()?.brandName ?: item.perfumeBrand ?: "", // nombre de la marca, no su clave
                 perfumeImageURL = metadata?.imageURL ?: item.perfumeImageURL,
                 family = metadata?.family,
                 globalRating = metadata?.currentRating
