@@ -259,6 +259,9 @@ fun PerfumeDetailScreen(
                     triedPerfume = triedPerfume,
                     onEditOpinion = { onEditOpinion?.invoke(perfume.id) }
                 )
+                // A qué perfumes se parece (separado de la opinión, como iOS)
+                Spacer(modifier = Modifier.height(12.dp))
+                com.jrlabs.baura.ui.screens.library.similarity.SimilarToSection(perfumeKey = perfume.key)
             }
 
             Spacer(modifier = Modifier.height(32.dp))
