@@ -677,7 +677,7 @@ private fun AdditionalInfoSection(perfume: Perfume) {
         perfume.region?.let { region ->
             if (region.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                InfoRow(title = stringResource(R.string.origin_label), value = region.replaceFirstChar { it.uppercase() })
+                InfoRow(title = stringResource(R.string.origin_label), value = getOriginDisplayName(region))
             }
         }
 
@@ -1219,6 +1219,18 @@ private fun getMarketSegmentDisplayName(segment: String): String {
         "niche" -> stringResource(R.string.segment_niche)
         "indie" -> stringResource(R.string.segment_indie)
         else -> segment.replaceFirstChar { it.uppercase() }
+    }
+}
+
+/** Origen traducido (los mismos textos que el filtro de Explorar); antes salía "European" en español */
+@Composable
+private fun getOriginDisplayName(region: String): String {
+    return when (region.lowercase()) {
+        "european" -> stringResource(R.string.filter_origin_european)
+        "american" -> stringResource(R.string.filter_origin_american)
+        "arabian" -> stringResource(R.string.filter_origin_arabian)
+        "asian" -> stringResource(R.string.filter_origin_asian)
+        else -> region.replaceFirstChar { it.uppercase() }
     }
 }
 

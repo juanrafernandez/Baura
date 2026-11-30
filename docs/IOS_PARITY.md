@@ -116,7 +116,7 @@ Encontradas en las revisiones de P0:
 9. **Datos honestos** — hecho (rama `feature/p1.9-honest-data`; la ficha y Explorar ya en P1.3). sin duración o estela, mostrar "No especificado" (nunca inventar un valor). Las keys de perfume se toman del catálogo, no se reconstruyen con marca y nombre.
 
 ## P2 — Publicación
-- `versionCode` y `versionName`: hoy son 1 y 1.0.0.
+- `versionCode` y `versionName` — hecho (rama `chore/p2-version`): `versionName` = el de iOS (1.2.3) y `versionCode` = 1 para la primera subida; sube en 1 en cada subida a Play.
 - Ficha de Google Play: hay capturas y gráficos en `play_store_*`, pero están desactualizados respecto al diseño nuevo.
 - Formulario de seguridad de datos — respuestas en `docs/PLAY_DATA_SAFETY.md` (rama `chore/p2-privacy-data-safety`). Para que la app cumpla la política: sin Firebase Analytics ni ID de publicidad (como iOS) y los informes de fallos sin email ni uid.
 

@@ -26,8 +26,10 @@ android {
         applicationId = "com.jrlabs.baura"
         minSdk = 26
         targetSdk = 35
+        // versionName: el mismo número que la app de iOS (MARKETING_VERSION). versionCode: sube en 1 en cada
+        // subida a Google Play (Play rechaza un versionCode repetido o menor); 1 es la primera publicación
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

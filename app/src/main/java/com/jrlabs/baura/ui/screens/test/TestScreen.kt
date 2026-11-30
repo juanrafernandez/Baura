@@ -1440,7 +1440,7 @@ private fun NotesSuggestionsList(
                 )
                 note.family?.let { family ->
                     Text(
-                        text = family.replaceFirstChar { it.uppercase() },
+                        text = com.jrlabs.baura.utils.getLocalizedFamilyName(family),
                         fontSize = 12.sp,
                         color = AppColors.textTertiary
                     )
