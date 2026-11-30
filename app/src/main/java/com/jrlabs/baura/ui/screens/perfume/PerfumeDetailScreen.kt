@@ -1,5 +1,9 @@
 package com.jrlabs.baura.ui.screens.perfume
 
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.CheckCircle
 import com.jrlabs.baura.data.model.PerfumeRating
 import com.jrlabs.baura.data.model.currentRating
 import com.jrlabs.baura.data.model.durationVoteCount
@@ -75,45 +79,14 @@ fun PerfumeDetailScreen(
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
 
-    // Get WishlistService via EntryPoint
-    val wishlistService = remember {
-        EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            WishlistServiceEntryPoint::class.java
-        ).wishlistService()
-    }
-
-    // Wishlist state
-    var isInWishlist by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(true) }
-
-    // Check if perfume is in wishlist on load
-    LaunchedEffect(perfume.id) {
-        isLoading = true
-        isInWishlist = wishlistService.isInWishlist(perfume.id)
-        isLoading = false
-    }
-
-    // Toggle wishlist function
-    fun toggleWishlist() {
-        coroutineScope.launch {
-            isLoading = true
-            if (isInWishlist) {
-                val result = wishlistService.removeFromWishlist(perfume.id)
-                if (result.isSuccess) {
-                    isInWishlist = false
-                }
-            } else {
-                val result = wishlistService.addToWishlist(
-                    perfumeId = perfume.id
-                )
-                if (result.isSuccess) {
-                    isInWishlist = true
-                }
-            }
-            isLoading = false
-        }
-    }
+    // Probados y lista de deseos en vivo (excluyentes, como iOS)
+    val libraryViewModel: PerfumeLibraryViewModel = hiltViewModel(key = "library_${perfume.key}")
+    val library by libraryViewModel.state.collectAsState()
+    LaunchedEffect(perfume.key) { libraryViewModel.bind(perfume) }
+    val currentTried = if (library.isLoaded) library.triedPerfume else triedPerfume
+    var showRemoveTried by remember { mutableStateOf(false) }
+    var showRemoveWishlist by remember { mutableStateOf(false) }
+    val openOpinion = { onEditOpinion?.invoke(perfume.key.ifEmpty { perfume.id }) }
 
     // Background gradient matching other screens: golden/beige at top, transitioning to white
     Box(
@@ -173,28 +146,51 @@ fun PerfumeDetailScreen(
                     color = AppColors.textPrimary
                 )
 
-                // Wishlist button (heart)
-                Surface(
-                    onClick = { toggleWishlist() },
-                    shape = CircleShape,
-                    color = if (isInWishlist) Color(0xFFFFE5E5) else AppColors.brandAccent.copy(alpha = 0.15f),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = AppColors.brandAccent,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Probado: marcarlo (y proponer la opinión) o quitarlo, con confirmación
+                    Surface(
+                        onClick = {
+                            if (library.isTried) showRemoveTried = true else libraryViewModel.markAsTried()
+                        },
+                        enabled = library.isLoaded && !library.isSaving,
+                        shape = CircleShape,
+                        color = if (library.isTried) Color(0xFFE3F5E6) else AppColors.brandAccent.copy(alpha = 0.15f),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (library.isSaving) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = AppColors.brandAccent, strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    imageVector = if (library.isTried) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                                    contentDescription = stringResource(
+                                        if (library.isTried) R.string.detail_remove_tried_title else R.string.detail_mark_tried
+                                    ),
+                                    tint = if (library.isTried) Color(0xFF34C759) else AppColors.textPrimary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Lista de deseos: excluyente con "probado"
+                    Surface(
+                        onClick = {
+                            if (library.isInWishlist) showRemoveWishlist = true else libraryViewModel.addToWishlist()
+                        },
+                        enabled = library.isLoaded && !library.isTried,
+                        shape = CircleShape,
+                        color = if (library.isInWishlist) Color(0xFFFFE5E5) else AppColors.brandAccent.copy(alpha = 0.15f),
+                        modifier = Modifier.size(44.dp).alpha(if (library.isTried) 0.3f else 1f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isInWishlist) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = if (isInWishlist)
+                                imageVector = if (library.isInWishlist) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (library.isInWishlist)
                                     stringResource(R.string.remove_from_wishlist)
                                 else
                                     stringResource(R.string.add_to_wishlist),
-                                tint = if (isInWishlist) Color(0xFFE53935) else AppColors.textPrimary,
+                                tint = if (library.isInWishlist) Color(0xFFE53935) else AppColors.textPrimary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -248,7 +244,7 @@ fun PerfumeDetailScreen(
             }
 
             // My Opinion Section (only if user has tried this perfume)
-            if (triedPerfume != null) {
+            if (currentTried != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = AppSpacing.screenHorizontal),
@@ -256,8 +252,8 @@ fun PerfumeDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(24.dp))
                 MyOpinionSection(
-                    triedPerfume = triedPerfume,
-                    onEditOpinion = { onEditOpinion?.invoke(perfume.id) }
+                    triedPerfume = currentTried,
+                    onEditOpinion = { openOpinion() }
                 )
                 // A qué perfumes se parece (separado de la opinión, como iOS)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -266,6 +262,55 @@ fun PerfumeDetailScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
         }
+    }
+
+    if (library.offerOpinion) {
+        AlertDialog(
+            onDismissRequest = libraryViewModel::onOpinionPromptHandled,
+            title = { Text(stringResource(R.string.home_opinion_title)) },
+            text = { Text(stringResource(R.string.detail_opinion_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    libraryViewModel.onOpinionPromptHandled()
+                    openOpinion()
+                }) { Text(stringResource(R.string.home_opinion_confirm), color = AppColors.brandAccent) }
+            },
+            dismissButton = {
+                TextButton(onClick = libraryViewModel::onOpinionPromptHandled) { Text(stringResource(R.string.home_opinion_later)) }
+            }
+        )
+    }
+    if (showRemoveTried) {
+        // Con opinión se avisa de que se pierde
+        val hasOpinion = currentTried?.let { it.rating > 0 || it.notes.isNotBlank() || it.userDuration != null || it.userPresence != null } == true
+        AlertDialog(
+            onDismissRequest = { showRemoveTried = false },
+            title = { Text(stringResource(R.string.detail_remove_tried_title)) },
+            text = {
+                Text(stringResource(if (hasOpinion) R.string.detail_remove_tried_with_opinion else R.string.detail_remove_tried_message))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRemoveTried = false
+                    libraryViewModel.removeFromTried()
+                }) { Text(stringResource(R.string.detail_remove_tried_confirm), color = AppColors.feedbackError) }
+            },
+            dismissButton = { TextButton(onClick = { showRemoveTried = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+    if (showRemoveWishlist) {
+        AlertDialog(
+            onDismissRequest = { showRemoveWishlist = false },
+            title = { Text(stringResource(R.string.detail_remove_wishlist_title)) },
+            text = { Text(stringResource(R.string.detail_remove_wishlist_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRemoveWishlist = false
+                    libraryViewModel.removeFromWishlist()
+                }) { Text(stringResource(R.string.detail_remove_wishlist_confirm), color = AppColors.feedbackError) }
+            },
+            dismissButton = { TextButton(onClick = { showRemoveWishlist = false }) { Text(stringResource(R.string.cancel)) } }
+        )
     }
 }
 

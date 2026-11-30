@@ -383,4 +383,15 @@
     <string name="similar_done">Done</string>
     <string name="similar_remove_vote">Remove vote</string>
     <string name="similar_search_catalog">Search any perfume by name or brand</string>
+
+    <!-- Ficha: probado y deseado (P1.5) -->
+    <string name="detail_mark_tried">Mark as tried</string>
+    <string name="detail_remove_tried_title">Remove from tried?</string>
+    <string name="detail_remove_tried_with_opinion">You will lose your opinion about this perfume (rating, impressions and comments). This cannot be undone.</string>
+    <string name="detail_remove_tried_message">This perfume will be removed from your tried list.</string>
+    <string name="detail_remove_tried_confirm">Remove from tried</string>
+    <string name="detail_opinion_message">It\'s saved to your tried perfumes. Tell us what you thought of it to improve your recommendations. You can also do it later from this screen.</string>
+    <string name="detail_remove_wishlist_title">Remove from Wishlist</string>
+    <string name="detail_remove_wishlist_message">Are you sure you want to remove this perfume from your wishlist?</string>
+    <string name="detail_remove_wishlist_confirm">Remove</string>
 </resources>
