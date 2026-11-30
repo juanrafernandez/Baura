@@ -663,7 +663,8 @@ private fun SimilarPerfumeItem(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = perfume.family.replaceFirstChar { it.uppercase() },
+                                // Nombre traducido ("Verdes"), no el valor del catálogo ("Green")
+                                text = com.jrlabs.baura.utils.getLocalizedFamilyName(perfume.family),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = AppColors.brandAccent
