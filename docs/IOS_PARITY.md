@@ -108,7 +108,7 @@ Encontradas en las revisiones de P0:
    - Pull to refresh trae los cambios del catálogo.
    - Opciones de filtro en español, y el filtro de estela debe funcionar.
    - Búsqueda con debounce.
-7. **Pestañas:**
+7. **Pestañas** — hecho (rama `feature/p1.7-tabs`).
    - La tercera pestaña se llama **"Perfiles"** (antes "Test"), con icono de persona y cabecera "MIS PERFILES".
    - Mi Colección lleva un icono de frasco.
    - La pestaña seleccionada va en dorado (`brandAccent`).

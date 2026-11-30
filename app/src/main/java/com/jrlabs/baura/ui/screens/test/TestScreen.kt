@@ -216,12 +216,13 @@ private fun TestHeader() {
             .padding(top = AppSpacing.spacing16),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Como la cabecera de Mi Colección (iOS: "MY PROFILES")
         Text(
-            text = "DESCUBRE TU FRAGANCIA IDEAL",
+            text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.header_my_profiles),
             fontFamily = FontFamily.Serif,
-            fontSize = 18.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.Normal,
-            letterSpacing = 1.sp,
+            letterSpacing = 1.5.sp,
             color = AppColors.textPrimary
         )
     }

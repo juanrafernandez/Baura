@@ -5,8 +5,8 @@
     <!-- Tabs -->
     <string name="tab_home">Home</string>
     <string name="tab_explore">Explore</string>
-    <string name="tab_test">Test</string>
-    <string name="tab_library">Collection</string>
+    <string name="tab_test">Profiles</string>
+    <string name="tab_library">My Collection</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Auth -->
@@ -394,4 +394,8 @@
     <string name="detail_remove_wishlist_title">Remove from Wishlist</string>
     <string name="detail_remove_wishlist_message">Are you sure you want to remove this perfume from your wishlist?</string>
     <string name="detail_remove_wishlist_confirm">Remove</string>
+
+    <!-- Cabeceras de pestaña (P1.7) -->
+    <string name="header_my_profiles">MY PROFILES</string>
+    <string name="header_my_collection">MY COLLECTION</string>
 </resources>

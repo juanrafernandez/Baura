@@ -190,7 +190,7 @@ private fun LibraryHeader() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "COLECCIÓN",
+            text = androidx.compose.ui.res.stringResource(com.jrlabs.baura.R.string.header_my_collection),
             fontFamily = FontFamily.Serif,
             fontSize = 22.sp,
             fontWeight = FontWeight.Normal,
