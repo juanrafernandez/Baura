@@ -139,4 +139,9 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
 # Run lint
 ./gradlew lint
+
+# Antes de cada subida a Play: probar la versión de publicación (R8 activado) en el emulador.
+# R8 puede romper lo que va por reflexión (los modelos de Firestore): la de depuración no lo detecta
+./gradlew assembleRelease && adb uninstall com.jrlabs.baura; adb install app/build/outputs/apk/release/app-release.apk
+./gradlew bundleRelease   # app/build/outputs/bundle/release/app-release.aab, firmado con la clave de subida
 ```
