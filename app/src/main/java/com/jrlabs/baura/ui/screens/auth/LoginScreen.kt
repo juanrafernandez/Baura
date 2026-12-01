@@ -98,7 +98,6 @@ fun LoginScreen(
             authState = authState,
             onLogin = { viewModel.signInWithEmail(email, password) },
             onGoogleSignIn = { viewModel.initiateGoogleSignIn(context) },
-            onAppleSignIn = { /* Apple Sign-In not available on Android */ },
             onForgotPassword = onNavigateToForgotPassword,
             onNavigateToRegister = onNavigateToRegister,
             modifier = Modifier
@@ -161,7 +160,6 @@ private fun LoginCard(
     authState: AuthState,
     onLogin: () -> Unit,
     onGoogleSignIn: () -> Unit,
-    onAppleSignIn: () -> Unit,
     onForgotPassword: () -> Unit,
     onNavigateToRegister: () -> Unit,
     modifier: Modifier = Modifier
@@ -250,22 +248,14 @@ private fun LoginCard(
                 modifier = Modifier.padding(vertical = 10.dp)
             )
 
-            // Social login buttons
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(25.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SocialLoginButton(
-                    iconResId = R.drawable.icon_google,
-                    contentDescription = "Google",
-                    onClick = onGoogleSignIn
-                )
-                SocialLoginButton(
-                    iconResId = R.drawable.icon_apple,
-                    contentDescription = "Apple",
-                    onClick = onAppleSignIn
-                )
-            }
+            // Inicio de sesión con Google. Sin botón de Apple: Sign in with Apple no está configurado para
+            // Android (necesita un Services ID y el flujo web en Firebase), y un botón que no hace nada puede
+            // hacer que Google Play rechace la app
+            SocialLoginButton(
+                iconResId = R.drawable.icon_google,
+                contentDescription = "Google",
+                onClick = onGoogleSignIn
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
