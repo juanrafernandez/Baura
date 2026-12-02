@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -248,13 +247,13 @@ private fun LoginCard(
                 modifier = Modifier.padding(vertical = 10.dp)
             )
 
-            // Inicio de sesión con Google. Sin botón de Apple: Sign in with Apple no está configurado para
-            // Android (necesita un Services ID y el flujo web en Firebase), y un botón que no hace nada puede
-            // hacer que Google Play rechace la app
-            SocialLoginButton(
-                iconResId = R.drawable.icon_google,
-                contentDescription = "Google",
-                onClick = onGoogleSignIn
+            // Inicio de sesión con Google, a todo el ancho. Sin botón de Apple: Sign in with Apple no está
+            // configurado para Android (necesita un Services ID y el flujo web en Firebase), y un botón que no
+            // hace nada puede hacer que Google Play rechace la app
+            GoogleSignInButton(
+                onClick = onGoogleSignIn,
+                enabled = !authState.isLoading,
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -370,38 +369,35 @@ private fun OrSeparator(
     }
 }
 
+/** Botón de Google como los de la guía de marca de Google: fondo blanco, borde gris, logo y texto */
 @Composable
-private fun SocialLoginButton(
-    iconResId: Int,
-    contentDescription: String,
+private fun GoogleSignInButton(
     onClick: () -> Unit,
-    isLoading: Boolean = false
+    enabled: Boolean,
+    modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = Modifier
-            .size(50.dp)
-            .shadow(elevation = 2.dp, shape = CircleShape)
-            .clickable(enabled = !isLoading) { onClick() },
-        shape = CircleShape,
-        color = Color.White
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(52.dp),
+        shape = RoundedCornerShape(AppCornerRadius.small),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDADCE0)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Color.White,
+            contentColor = Color(0xFF1F1F1F)
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = AppColors.brandAccent,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Image(
-                    painter = painterResource(id = iconResId),
-                    contentDescription = contentDescription,
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.icon_google),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = stringResource(R.string.continue_with_google),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
