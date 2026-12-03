@@ -309,7 +309,6 @@
     <string name="similar_composition_match_label">match</string>
 
     <!-- Inicio: perfume del día (P1.1) -->
-    <string name="user_fallback_name">User</string>
     <string name="home_daily_title">YOUR PERFUME OF THE DAY</string>
     <string name="home_from_wishlist">FROM YOUR WISHLIST</string>
     <string name="home_new_release">NEW RELEASE</string>
@@ -435,6 +434,9 @@
     <string name="sim_desc_quite">Quite similar</string>
     <string name="sim_desc_very">Very similar, almost twins</string>
     <string name="sim_desc_identical">Practically identical</string>
+    <string name="greeting_morning_no_name">Good morning</string>
+    <string name="greeting_afternoon_no_name">Good afternoon</string>
+    <string name="greeting_evening_no_name">Good evening</string>
     <string name="startup_downloading_catalog">Downloading the perfume catalogue…</string>
     <string name="startup_first_time_only">This only takes a while the first time you sign in on this phone.</string>
     <string name="home_catalog_error">The perfume catalogue couldn\'t be downloaded. Check your connection.</string>

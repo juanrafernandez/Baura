@@ -160,7 +160,7 @@ private fun HomeDailyContent(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         GreetingSection(
-            userName = uiState.userName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.user_fallback_name),
+            userName = uiState.userName?.takeIf { it.isNotBlank() },
             modifier = Modifier.padding(top = 16.dp)
         )
 
@@ -311,7 +311,7 @@ private fun HomeDialogs(uiState: HomeUiState, viewModel: HomeViewModel) {
  */
 @Composable
 private fun GreetingSection(
-    userName: String,
+    userName: String?,
     modifier: Modifier = Modifier
 ) {
     val greeting = getGreetingMessage(userName)
@@ -325,9 +325,17 @@ private fun GreetingSection(
     )
 }
 
+/** Sin nombre todavía (el documento del usuario aún no ha llegado): saludo sin nombre, nunca "Usuario" */
 @Composable
-private fun getGreetingMessage(userName: String): String {
+private fun getGreetingMessage(userName: String?): String {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    if (userName == null) {
+        return when (hour) {
+            in 6..11 -> stringResource(R.string.greeting_morning_no_name)
+            in 12..17 -> stringResource(R.string.greeting_afternoon_no_name)
+            else -> stringResource(R.string.greeting_evening_no_name)
+        }
+    }
     val capitalizedName = userName.replaceFirstChar { it.uppercase() }
 
     return when (hour) {
