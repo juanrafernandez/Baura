@@ -169,7 +169,7 @@ fun AnimatedSplashScreen(
  * Loading dots animation
  */
 @Composable
-private fun LoadingDotsView() {
+internal fun LoadingDotsView() {
     val dotCount = 3
     val infiniteTransition = rememberInfiniteTransition(label = "dots")
 

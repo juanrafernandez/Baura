@@ -192,10 +192,36 @@ private fun HomeDailyContent(
                         onNotForMe = viewModel::onNotForMe
                     )
                 }
-                !uiState.isCatalogReady -> Box(
-                    Modifier.fillMaxWidth().height(320.dp)
+                uiState.catalogFailed -> Column(
+                    modifier = Modifier.fillMaxWidth()
                         .background(Color.White.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-                )
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.home_catalog_error),
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 15.sp,
+                        color = AppColors.textSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    TextButton(onClick = viewModel::retryCatalog) {
+                        Text(stringResource(R.string.retry), color = AppColors.accentGoldDark)
+                    }
+                }
+                // Mientras se prepara el catálogo o el contenido: hueco visible con indicador, nunca un aviso falso
+                !uiState.isCatalogReady || !uiState.isContentReady -> Box(
+                    Modifier.fillMaxWidth().height(320.dp)
+                        .background(Color.White.copy(alpha = 0.6f), RoundedCornerShape(24.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = AppColors.brandAccent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
                 else -> Text(
                     stringResource(R.string.home_no_recommendations),
                     fontFamily = FontFamily.Serif,
