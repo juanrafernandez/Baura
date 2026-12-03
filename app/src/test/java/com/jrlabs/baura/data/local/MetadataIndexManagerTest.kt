@@ -92,6 +92,18 @@ class MetadataIndexManagerTest {
     }
 
     @Test
+    fun `an empty catalogue is a failure, is not cached and the next call retries`() = test {
+        remote.all = emptyList()
+        assertThat(manager.getAllMetadata()).isEmpty()
+        assertThat(store.index).isNull()
+        assertThat(store.version).isEqualTo(0)
+
+        remote.all = listOf(perfume("a", 1))
+        assertThat(manager.getAllMetadata().map { it.id }).containsExactly("a")
+        assertThat(remote.fullDownloads).isEqualTo(2)
+    }
+
+    @Test
     fun `undecodable documents are skipped but still move the cursor`() = test {
         remote.all = listOf(perfume("a", 1), RemotePerfume("broken", null, SyncCursor(9, 0)))
 

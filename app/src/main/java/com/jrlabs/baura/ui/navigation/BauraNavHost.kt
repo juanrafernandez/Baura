@@ -39,6 +39,7 @@ import com.jrlabs.baura.ui.screens.settings.CacheStatsScreen
 import com.jrlabs.baura.ui.screens.settings.AccountManagementScreen
 import com.jrlabs.baura.ui.screens.settings.EditProfileScreen
 import com.jrlabs.baura.ui.screens.splash.AnimatedSplashScreen
+import com.jrlabs.baura.ui.screens.splash.AppDataLoadingScreen
 import com.jrlabs.baura.data.local.MetadataIndexManager
 import com.jrlabs.baura.data.remote.AppStartupService
 import com.jrlabs.baura.data.remote.EmailVerificationMonitor
@@ -209,14 +210,7 @@ fun BauraNavHost(
                     )
                     // Sin catálogo al día no se entra (como iOS): pantalla de carga mientras se descarga entero
                     if (authState.isAuthenticated && isDownloadingCatalog) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(AppColors.backgroundPrimary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = AppColors.brandAccent)
-                        }
+                        AppDataLoadingScreen()
                     }
                 }
             }

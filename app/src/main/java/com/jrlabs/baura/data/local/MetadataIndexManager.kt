@@ -225,6 +225,9 @@ class MetadataIndexManager(
         AppLogger.warning(TAG, "FIRESTORE READ: ${documents.size} docs (FULL INDEX) in ${now() - startTime}ms")
 
         val metadata = documents.mapNotNull { it.metadata }
+        // El catálogo nunca está vacío: un índice vacío es un fallo y no se guarda (si se guardara, Inicio y
+        // Explorar se quedarían sin perfumes hasta reinstalar)
+        if (metadata.isEmpty()) throw IOException("The perfume catalogue came back empty")
 
         if (!store.saveIndex(metadata)) throw IOException("Could not save metadata index to disk")
         // Desde el inicio de la descarga: lo que cambie mientras dura lo recoge el siguiente sync
