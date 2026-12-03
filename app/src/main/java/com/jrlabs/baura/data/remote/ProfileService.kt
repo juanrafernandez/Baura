@@ -77,8 +77,12 @@ class ProfileService @Inject constructor(
                         doc.toObject(UnifiedProfile::class.java)?.copy(id = doc.id)
                     }?.sortedByDescending { it.updatedDate?.seconds ?: 0L } ?: emptyList()
 
-                    val source = if (snapshot?.metadata?.isFromCache == true) "Firestore cache" else "server"
+                    val fromCache = snapshot?.metadata?.isFromCache == true
+                    val source = if (fromCache) "Firestore cache" else "server"
                     AppLogger.Profile.info("Profiles from $source: ${profiles.size}")
+                    // Vacío desde la caché de Firestore (instalación nueva o sin red) no es "no tiene perfiles":
+                    // Inicio mostraría la invitación a hacer el test a quien ya tiene perfiles. Se espera al servidor
+                    if (fromCache && profiles.isEmpty()) return@addSnapshotListener
                     trySend(profiles)
 
                     // 3. Save to local cache when we get data from server

@@ -435,4 +435,7 @@
     <string name="sim_desc_quite">Quite similar</string>
     <string name="sim_desc_very">Very similar, almost twins</string>
     <string name="sim_desc_identical">Practically identical</string>
+    <string name="startup_downloading_catalog">Downloading the perfume catalogue…</string>
+    <string name="startup_first_time_only">This only takes a while the first time you sign in on this phone.</string>
+    <string name="home_catalog_error">The perfume catalogue couldn\'t be downloaded. Check your connection.</string>
 </resources>

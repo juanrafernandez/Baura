@@ -154,6 +154,13 @@ class HomeViewModel @Inject constructor(
         try {
             if (!metadataCacheLoaded) {
                 val allMetadata = metadataIndexManager.getAllMetadata()
+                // Sin catálogo (falló la descarga) no se da por cargado: Inicio avisa y deja reintentar,
+                // en vez de quedarse en blanco para siempre
+                if (allMetadata.isEmpty()) {
+                    AppLogger.warning("HomeViewModel", "Catalog unavailable, Home will offer a retry")
+                    withContext(Dispatchers.Main) { _uiState.update { it.copy(catalogFailed = true) } }
+                    return
+                }
                 metadataById = allMetadata.associateBy { it.id }
                 metadataByKey = allMetadata.associateBy { it.key }
                 catalog = allMetadata
@@ -168,7 +175,9 @@ class HomeViewModel @Inject constructor(
             val profilesToUse = profiles.ifEmpty { _uiState.value.profiles }
             val perfumesCache = loadPerfumesFromCache(profilesToUse)
             withContext(Dispatchers.Main) {
-                _uiState.update { it.copy(perfumesCache = perfumesCache, isCatalogReady = metadataById.isNotEmpty()) }
+                _uiState.update {
+                    it.copy(perfumesCache = perfumesCache, isCatalogReady = metadataById.isNotEmpty(), catalogFailed = false)
+                }
             }
             refreshContent()
         } catch (e: Exception) {
@@ -407,6 +416,14 @@ class HomeViewModel @Inject constructor(
         loadData()
     }
 
+    /** Vuelve a intentar cargar el catálogo tras un fallo (botón "Reintentar" de Inicio) */
+    fun retryCatalog() {
+        _uiState.update { it.copy(catalogFailed = false) }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!metadataCacheLoaded) loadMetadataAndBuildCache(pendingProfiles ?: emptyList())
+        }
+    }
+
     // MARK: - Perfume del día (P1.1, como HomeTabView.swift)
 
     private val userId: String? get() = auth.currentUser?.uid
@@ -439,7 +456,9 @@ class HomeViewModel @Inject constructor(
             val showcase = SHOWCASE_KEYS.mapNotNull { lookup(it) }
             val reactions = uid?.let { dailyStore.reactions(it) } ?: 0
             withContext(Dispatchers.Main) {
-                _uiState.update { it.copy(content = content, showcase = showcase, reactionsToday = reactions) }
+                _uiState.update {
+                    it.copy(content = content, isContentReady = true, showcase = showcase, reactionsToday = reactions)
+                }
             }
         }
     }
@@ -633,6 +652,10 @@ data class HomeUiState(
     // Perfume del día y segunda fila
     val content: HomeContent = HomeContent(),
     val isCatalogReady: Boolean = false,
+    // El contenido ya se ha calculado al menos una vez con el catálogo: antes, "no hay recomendaciones" mentiría
+    val isContentReady: Boolean = false,
+    // No se pudo descargar el catálogo: Inicio muestra un aviso con "Reintentar"
+    val catalogFailed: Boolean = false,
     val showcase: List<PerfumeMetadata> = emptyList(),
     val reactionsToday: Int = 0,
     val pendingUndo: HomeUndo? = null,

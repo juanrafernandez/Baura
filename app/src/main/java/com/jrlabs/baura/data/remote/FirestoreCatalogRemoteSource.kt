@@ -3,6 +3,7 @@ package com.jrlabs.baura.data.remote
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.jrlabs.baura.data.local.catalog.CatalogRemoteSource
 import com.jrlabs.baura.data.local.catalog.RemoteDeletion
 import com.jrlabs.baura.data.local.catalog.RemotePerfume
@@ -16,9 +17,11 @@ class FirestoreCatalogRemoteSource(
     private val firestore: FirebaseFirestore
 ) : CatalogRemoteSource {
 
-    // IMPORTANTE: sin orderBy, Firestore excluye los documentos que no tienen ese campo
+    // IMPORTANTE: sin orderBy, Firestore excluye los documentos que no tienen ese campo.
+    // Source.SERVER: sin red, get() sin más devuelve lo que haya en la caché de Firestore (en una instalación
+    // nueva, nada) como si fuera el catálogo; así falla y se puede reintentar
     override suspend fun fetchAllPerfumes(): List<RemotePerfume> =
-        firestore.collection(COLLECTION_PERFUMES).get().await().documents.map(::toRemotePerfume)
+        firestore.collection(COLLECTION_PERFUMES).get(Source.SERVER).await().documents.map(::toRemotePerfume)
 
     override suspend fun fetchPerfumesUpdatedAfter(cursor: SyncCursor): List<RemotePerfume> =
         firestore.collection(COLLECTION_PERFUMES)
