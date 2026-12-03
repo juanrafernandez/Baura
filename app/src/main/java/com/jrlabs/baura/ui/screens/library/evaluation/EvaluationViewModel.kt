@@ -14,6 +14,8 @@ import com.jrlabs.baura.data.model.TriedPerfume
 import com.jrlabs.baura.data.remote.NotesService
 import com.jrlabs.baura.data.remote.QuestionService
 import com.jrlabs.baura.data.remote.TriedPerfumeService
+import com.jrlabs.baura.data.remote.WishlistService
+import com.jrlabs.baura.domain.library.LibraryExclusivity
 import com.jrlabs.baura.data.repository.PerfumeRepository
 import com.jrlabs.baura.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -79,6 +81,7 @@ class EvaluationViewModel @Inject constructor(
     private val perfumeRepository: PerfumeRepository,
     private val questionService: QuestionService,
     private val triedPerfumeService: TriedPerfumeService,
+    private val wishlistService: WishlistService,
     private val notesService: NotesService
 ) : ViewModel() {
 
@@ -316,6 +319,10 @@ class EvaluationViewModel @Inject constructor(
                 }
 
                 result.onSuccess {
+                    // Probado y deseado se excluyen (como "Marcar como probado"): fuera de la lista de deseos.
+                    // También al editar, para limpiar perfumes que quedaron en las dos listas
+                    LibraryExclusivity.wishlistEntriesToRemove(perfume.id, perfume.key)
+                        .forEach { wishlistService.removeFromWishlist(it) }
                     _uiState.update { it.copy(isSaving = false, saveSuccess = true) }
                     onSuccess()
                 }.onFailure { e ->
