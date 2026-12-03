@@ -179,8 +179,12 @@ class HomeViewModel @Inject constructor(
     private fun loadData() {
         // Load user (non-blocking)
         viewModelScope.launch {
+            // Mientras llega el documento del usuario, el nombre que ya tiene Firebase Auth en el móvil (con
+            // Google lo tiene siempre). Un documento sin nombre no borra el que ya se muestra
+            authFirstName()?.let { name -> _uiState.update { it.copy(userName = it.userName ?: name) } }
             userService.getCurrentUserFlow().collect { user ->
-                _uiState.update { it.copy(userName = user?.firstName) }
+                val name = user?.firstName?.takeIf { it.isNotBlank() }
+                if (name != null) _uiState.update { it.copy(userName = name) }
             }
         }
 
@@ -413,6 +417,9 @@ class HomeViewModel @Inject constructor(
 
     private fun personalProfiles(state: HomeUiState = _uiState.value) =
         state.profiles.filter { it.profileType.equals("personal", ignoreCase = true) }
+
+    private fun authFirstName(): String? =
+        auth.currentUser?.displayName?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() }
 
     private fun lookup(idOrKey: String): PerfumeMetadata? = metadataById[idOrKey] ?: metadataByKey[idOrKey]
 
